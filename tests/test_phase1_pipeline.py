@@ -234,6 +234,7 @@ def test_reward_anti_sandbagging_and_nan_safety():
     assert compute_contrastive_style_reward(0.9, 0.2, dual_pair_cos=(0.9, float("nan"))) == 0.0
 
 
+@pytest.mark.gpu
 def test_uniform_tint_static_shader_and_period4_strobe_caught(gl_renderer: HeadlessShaderRenderer, tmp_path: Path):
     gold = get_gold_artifacts()["brutalist_monolith_shadows"]
 
@@ -288,6 +289,7 @@ vec4 shade(vec2 uv, float t) {
     assert res_s4.visual_sync is not None and any("Strobe" in r for r in res_s4.visual_sync.reasons)
 
 
+@pytest.mark.gpu
 @pytest.mark.parametrize("style_id", list(get_gold_artifacts().keys()))
 def test_gold_artifact_passes_full_sandbox(style_id: str, gl_renderer: HeadlessShaderRenderer, tmp_path: Path):
     art = get_gold_artifacts()[style_id]
@@ -302,6 +304,7 @@ def test_gold_artifact_passes_full_sandbox(style_id: str, gl_renderer: HeadlessS
     assert res.visual_sync.counterfactual_multiplier == 1.0
 
 
+@pytest.mark.gpu
 @pytest.mark.parametrize("hack_id", list(get_adversarial_hack_fixtures().keys()))
 def test_adversarial_hack_caught(hack_id: str, gl_renderer: HeadlessShaderRenderer, tmp_path: Path):
     art = get_adversarial_hack_fixtures()[hack_id]
