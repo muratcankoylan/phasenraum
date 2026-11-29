@@ -42,11 +42,12 @@ def compute_trajectory_reward(
     sandbox_res: SandboxResult,
     style_contrast: float = 0.0,
     hpsv3_norm: float = 0.0,
-    vlm_pairwise_win_rate: float = 0.0,
+    vlm_pairwise_win_rate: float | None = None,
     clap_audio_score: float = 0.0,
     audio_judge_win_rate: float | None = None,
     perturbed_style_retention: float = 1.0,
     turn1_core_score: float | None = None,
+    turn2_refine_core: float | None = None,
     malformed_parse: bool = False,
 ) -> RewardBreakdown:
     """Combine deterministic gates, neural style/audio scores, and Turn 1 -> Turn 2 progression.
@@ -61,7 +62,10 @@ def compute_trajectory_reward(
         return RewardBreakdown(gate=0.0, total_reward=0.0, core_score=0.0)
 
     r_style = _safe_unit(style_contrast)
-    r_taste = _safe_unit(0.30 * _safe_unit(hpsv3_norm) + 0.70 * _safe_unit(vlm_pairwise_win_rate))
+    if vlm_pairwise_win_rate is not None:
+        r_taste = _safe_unit(0.30 * _safe_unit(hpsv3_norm) + 0.70 * _safe_unit(vlm_pairwise_win_rate))
+    else:
+        r_taste = _safe_unit(hpsv3_norm)
     r_sync = _safe_unit(sandbox_res.visual_sync.av_sync_score)
 
     # Compactness + parametric responsiveness + style retention under perturbation
@@ -92,11 +96,12 @@ def compute_trajectory_reward(
         )
 
     # Anti-sandbagging multi-turn aggregation:
-    # r_refine logs genuine Turn 2 gain as a diagnostic metric, while total_reward blends
-    # 10% Turn 1 core + 90% Turn 2 total so tanking Turn 1 strictly lowers total_reward.
+    # r_refine logs genuine Turn 2 gain on matched judge-free cores as a diagnostic metric,
+    # while total_reward blends 10% Turn 1 core + 90% Turn 2 total so tanking Turn 1 lowers total_reward.
     if turn1_core_score is not None:
         t1_u = _safe_unit(turn1_core_score)
-        r_refine = _safe_unit((core - t1_u) / 0.25)
+        t2_ref = _safe_unit(turn2_refine_core) if turn2_refine_core is not None else core
+        r_refine = _safe_unit((t2_ref - t1_u) / 0.25)
         total = _safe_unit(0.10 * t1_u + 0.90 * t2_total)
     else:
         r_refine = 0.0
