@@ -85,11 +85,11 @@ def _validate_unit_vec(vec: list[float], expected_dim: int, name: str):
     image=scorer_image,
     gpu=["L4", "A10G", "T4"],
     scaledown_window=300,
-    max_containers=4,
+    max_containers=6,
     volumes={"/root/.cache/huggingface": hf_cache},
     secrets=[hf_secret],
 )
-@modal.concurrent(max_inputs=4)
+@modal.concurrent(max_inputs=8)
 class NeuralScorer:
     @modal.enter()
     def load_models(self) -> None:
