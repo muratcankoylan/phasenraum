@@ -59,11 +59,14 @@ async def _eval_artifact(
     if modal_sandbox_cls is not None:
         ext_b64 = base64.b64encode(Path(ext_wav).read_bytes()).decode("ascii") if ext_wav else None
         alt_b64 = base64.b64encode(Path(alt_wav).read_bytes()).decode("ascii") if alt_wav else None
-        payload = await modal_sandbox_cls().evaluate_artifact.remote.aio(
-            artifact.model_dump(),
-            external_wav_b64=ext_b64,
-            alt_wav_b64=alt_b64,
-            return_media=True,
+        payload = await asyncio.wait_for(
+            modal_sandbox_cls().evaluate_artifact.remote.aio(
+                artifact.model_dump(),
+                external_wav_b64=ext_b64,
+                alt_wav_b64=alt_b64,
+                return_media=True,
+            ),
+            timeout=120.0,
         )
         res = SandboxResult.model_validate(payload["result"])
         media = payload.get("media", {})
@@ -198,12 +201,15 @@ async def synthesize_teacher_dataset(
                                 {"role": "user", "content": t1_content},
                             ]
                             p1 = renderer.build_generation_prompt(teacher_msgs, effort=teacher_effort)
-                            r1 = await client.sample_async(
-                                prompt=p1,
-                                num_samples=1,
-                                sampling_params=tinker.SamplingParams(
-                                    max_tokens=max_tokens, temperature=1.0, stop=renderer.get_stop_sequences()
+                            r1 = await asyncio.wait_for(
+                                client.sample_async(
+                                    prompt=p1,
+                                    num_samples=1,
+                                    sampling_params=tinker.SamplingParams(
+                                        max_tokens=max_tokens, temperature=1.0, stop=renderer.get_stop_sequences()
+                                    ),
                                 ),
+                                timeout=120.0,
                             )
                             msg1, _ = renderer.parse_response(r1.sequences[0].tokens)
                             txt1 = extract_assistant_text(msg1)
@@ -238,12 +244,15 @@ async def synthesize_teacher_dataset(
                             teacher_msgs.append(msg1)
                             teacher_msgs.append({"role": "user", "content": teacher_t2_parts})
                             p2 = renderer.build_generation_prompt(teacher_msgs, effort=teacher_effort)
-                            r2 = await client.sample_async(
-                                prompt=p2,
-                                num_samples=1,
-                                sampling_params=tinker.SamplingParams(
-                                    max_tokens=max_tokens, temperature=1.0, stop=renderer.get_stop_sequences()
+                            r2 = await asyncio.wait_for(
+                                client.sample_async(
+                                    prompt=p2,
+                                    num_samples=1,
+                                    sampling_params=tinker.SamplingParams(
+                                        max_tokens=max_tokens, temperature=1.0, stop=renderer.get_stop_sequences()
+                                    ),
                                 ),
+                                timeout=120.0,
                             )
                             msg2, _ = renderer.parse_response(r2.sequences[0].tokens)
                             txt2 = extract_assistant_text(msg2)

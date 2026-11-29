@@ -128,12 +128,15 @@ async def evaluate_checkpoint(
             try:
                 obs, stop = await env.initial_observation()
                 for _turn in range(2):
-                    resp = await client.sample_async(
-                        prompt=obs,
-                        num_samples=1,
-                        sampling_params=tinker.SamplingParams(
-                            max_tokens=max_tokens, temperature=temperature, stop=stop
+                    resp = await asyncio.wait_for(
+                        client.sample_async(
+                            prompt=obs,
+                            num_samples=1,
+                            sampling_params=tinker.SamplingParams(
+                                max_tokens=max_tokens, temperature=temperature, stop=stop
+                            ),
                         ),
+                        timeout=120.0,
                     )
                     toks = resp.sequences[0].tokens
                     step_res = await env.step(toks)
@@ -161,6 +164,9 @@ async def evaluate_checkpoint(
                     cs_dst = run_dir / f"{idx:02d}_{task.style_ids[0]}_{task.mode}_sheet.png"
                     shutil.copy2(env.last_sandbox_result.contact_sheet_png_path, cs_dst)
                     rec["saved_contact_sheet"] = str(cs_dst)
+            except Exception as exc:  # noqa: BLE001
+                rec["error"] = str(exc)
+                print(f"[eval {label}/{split} {idx + 1}/{num_prompts} ERROR] {exc}")
             finally:
                 env.cleanup()
             print(
