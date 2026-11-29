@@ -74,7 +74,29 @@ class SandboxWorker:
 
     @modal.exit()
     def teardown(self) -> None:
-        self.renderer.release()
+        renderer = getattr(self, "renderer", None)
+        if renderer is not None:
+            renderer.release()
+
+    def _ensure_healthy_renderer(self) -> None:
+        from phasenraum.runtime.gpu_renderer import HeadlessShaderRenderer
+
+        renderer = getattr(self, "renderer", None)
+        if renderer is None:
+            self.renderer = HeadlessShaderRenderer(width=256, height=256)
+            self.gl_renderer_name = self.renderer.renderer_info
+            return
+        try:
+            err = renderer.ctx.error
+        except Exception:
+            err = "GL_CONTEXT_LOST"
+        if err != "GL_NO_ERROR":
+            try:
+                renderer.release()
+            except Exception:
+                pass
+            self.renderer = HeadlessShaderRenderer(width=256, height=256)
+            self.gl_renderer_name = self.renderer.renderer_info
 
     @modal.method()
     def health(self) -> dict[str, Any]:
@@ -100,6 +122,7 @@ class SandboxWorker:
         from phasenraum.runtime.gpu_renderer import evaluate_artifact_locally
         from phasenraum.schema import SynaesthesiaArtifact
 
+        self._ensure_healthy_renderer()
         artifact = SynaesthesiaArtifact.model_validate(artifact_dict)
         with tempfile.TemporaryDirectory(prefix="pr_modal_") as tmp:
             tmp_path = Path(tmp)
@@ -121,18 +144,38 @@ class SandboxWorker:
                 render_size=256,
             )
 
-            payload: dict[str, Any] = {
-                "result": res.model_dump(),
-                "gl_renderer": self.gl_renderer_name,
-            }
+            # Encode media before clearing container-ephemeral /tmp paths
+            media_payload = None
             if return_media:
-                payload["media"] = {
+                media_payload = {
                     "wav_b64": _b64_file(res.wav_path),
                     "contact_sheet_b64": _b64_file(res.contact_sheet_png_path),
                     "diagnostic_plot_b64": _b64_file(res.diagnostic_png_path),
-                    "keyframes_b64": [_b64_file(kp) for kp in res.keyframe_paths],
-                    "perturbed_b64": [_b64_file(pp) for pp in res.perturbed_keyframe_paths],
+                    "keyframes_b64": [
+                        b for kp in res.keyframe_paths if (b := _b64_file(kp)) is not None
+                    ],
+                    "perturbed_b64": [
+                        b for pp in res.perturbed_keyframe_paths if (b := _b64_file(pp)) is not None
+                    ],
                 }
+
+            result_dump = res.model_dump()
+            # Clear ephemeral container paths that vanish upon TemporaryDirectory exit
+            result_dump["wav_path"] = None
+            result_dump["contact_sheet_png_path"] = None
+            result_dump["diagnostic_png_path"] = None
+            result_dump["keyframe_paths"] = []
+            result_dump["perturbed_keyframe_paths"] = []
+
+            # Verify EGL context health after untrusted shader execution
+            self._ensure_healthy_renderer()
+
+            payload: dict[str, Any] = {
+                "result": result_dump,
+                "gl_renderer": self.gl_renderer_name,
+            }
+            if media_payload is not None:
+                payload["media"] = media_payload
             return payload
 
 

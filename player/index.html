@@ -326,10 +326,76 @@
     let workletNode = null;
     let mediaEl = null;
     let mediaSrc = null;
+    let activeObjectUrl = null;
+    let audioSessionId = 0;
+    let workletCounter = 0;
+    let workletModulesLoaded = 0;
     let audioMode = "stopped"; // stopped | dsp | stream | file
     let latestAudioMath = [0, 0, 0, 0];
     let prevSpectrum = new Float32Array(512);
     let prevKickEnv = 0;
+
+    const DSP_BANNED_RE = /\b(eval|Function|fetch|XMLHttpRequest|WebSocket|importScripts|globalThis|self|window|document|process|require|Proxy|Reflect|__proto__|prototype|constructor)\b/;
+
+    function asText(v, fallback = "") {
+      if (Array.isArray(v)) return v.map((x) => String(x)).join(", ") || fallback;
+      if (v === null || v === undefined || v === "") return fallback;
+      return String(v);
+    }
+
+    function escapeLuceneQuery(q) {
+      return q
+        .replace(/([+\-&|!(){}\[\]^"~*?:\\/])/g, "\\$1")
+        .split(/\s+/)
+        .filter((t) => t && !/^(AND|OR|NOT)$/i.test(t))
+        .join(" ") || "techno";
+    }
+
+    function isPermissiveCcUrl(urlStr) {
+      try {
+        const u = new URL(asText(urlStr, ""));
+        const host = u.hostname.toLowerCase();
+        if (host !== "creativecommons.org" && host !== "www.creativecommons.org") return false;
+        return (
+          u.pathname.startsWith("/licenses/by/") ||
+          u.pathname.startsWith("/licenses/by-sa/") ||
+          u.pathname.startsWith("/publicdomain/zero/") ||
+          u.pathname.startsWith("/publicdomain/mark/")
+        );
+      } catch {
+        return false;
+      }
+    }
+
+    function validateArtifactShape(obj) {
+      if (!obj || typeof obj !== "object") throw new Error("Artifact must be a JSON object");
+      if (!obj.meta || typeof obj.meta !== "object") throw new Error("Artifact missing meta object");
+      if (typeof obj.visual_shader !== "string" || !obj.visual_shader.trim()) {
+        throw new Error("Artifact missing visual_shader string");
+      }
+      if (!Array.isArray(obj.params) || obj.params.length === 0 || obj.params.length > 5) {
+        throw new Error("Artifact params must be an array of 1..5 parameter specs");
+      }
+      for (const p of obj.params) {
+        if (!p || typeof p.name !== "string" || !Number.isFinite(p.min) || !Number.isFinite(p.max) || !Number.isFinite(p.default)) {
+          throw new Error("Invalid parameter specification in artifact");
+        }
+      }
+      if (obj.audio_dsp !== null && obj.audio_dsp !== undefined && typeof obj.audio_dsp !== "string") {
+        throw new Error("Artifact audio_dsp must be string or null");
+      }
+      return obj;
+    }
+
+    function setTrackListNotice(message) {
+      trackList.textContent = "";
+      const div = document.createElement("div");
+      div.style.color = "var(--muted)";
+      div.style.fontFamily = "var(--mono)";
+      div.style.fontSize = "11px";
+      div.textContent = message;
+      trackList.append(div);
+    }
 
     // WebGL2 ping-pong state
     const VERT_SRC = `#version 300 es
@@ -387,7 +453,11 @@
       const vs = gl.createShader(gl.VERTEX_SHADER);
       gl.shaderSource(vs, VERT_SRC);
       gl.compileShader(vs);
-      if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(vs));
+      if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(vs);
+        gl.deleteShader(vs);
+        throw new Error(log);
+      }
 
       const fs = gl.createShader(gl.FRAGMENT_SHADER);
       gl.shaderSource(fs, fragSrc);
@@ -406,13 +476,22 @@
       gl.deleteShader(vs);
       gl.deleteShader(fs);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-        throw new Error(gl.getProgramInfoLog(prog));
+        const log = gl.getProgramInfoLog(prog);
+        gl.deleteProgram(prog);
+        throw new Error(log);
       }
       return prog;
     }
 
     const blitProg = compileProgram(BLIT_FRAG);
     let mainProg = null;
+    let glContextLost = false;
+
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      glContextLost = true;
+      setStatus("WebGL2 context lost. Reload the page to restore GPU rendering.", true);
+    });
 
     function setStatus(msg, isErr = false) {
       statusBox.textContent = msg;
@@ -420,6 +499,7 @@
     }
 
     function compileMainShader(modelShader) {
+      if (glContextLost) throw new Error("WebGL2 context is lost");
       const fullFrag =
         "#version 300 es\nprecision highp float;\n" +
         SHADER_PRELUDE_SRC.replace("// {{MODEL_SHADER}}", modelShader);
@@ -435,110 +515,186 @@
     }
 
     function stopAllAudio() {
-      if (workletNode) { workletNode.disconnect(); workletNode = null; }
-      if (mediaSrc) { mediaSrc.disconnect(); mediaSrc = null; }
-      if (mediaEl) { mediaEl.pause(); mediaEl.src = ""; mediaEl = null; }
+      audioSessionId++;
+      if (workletNode) {
+        try { workletNode.port.postMessage({ type: "stop" }); } catch {}
+        try { workletNode.port.close(); } catch {}
+        try { workletNode.disconnect(); } catch {}
+        workletNode = null;
+      }
+      if (mediaSrc) {
+        try { mediaSrc.disconnect(); } catch {}
+        mediaSrc = null;
+      }
+      if (mediaEl) {
+        try { mediaEl.pause(); } catch {}
+        mediaEl.src = "";
+        mediaEl = null;
+      }
+      if (activeObjectUrl) {
+        URL.revokeObjectURL(activeObjectUrl);
+        activeObjectUrl = null;
+      }
       audioMode = "stopped";
       sourceLabel.textContent = "Idle Preview";
       btnPlay.textContent = "Play DSP";
       btnPlay.classList.remove("active");
     }
 
-    async function ensureAudioContext() {
-      if (!audioCtx) {
+    async function ensureAudioContext(forceRecycle = false) {
+      if (forceRecycle && audioCtx) {
+        try { await audioCtx.close(); } catch {}
+        audioCtx = null;
+        analyser = null;
+        workletModulesLoaded = 0;
+      }
+      if (!audioCtx || audioCtx.state === "closed") {
         audioCtx = new AudioContext({ sampleRate: 44100 });
         analyser = audioCtx.createAnalyser();
         analyser.fftSize = 1024;
         analyser.smoothingTimeConstant = 0.45;
+        workletModulesLoaded = 0;
       }
       if (audioCtx.state === "suspended") await audioCtx.resume();
     }
 
     async function playCorsStreamUrl(url, label) {
       stopAllAudio();
-      await ensureAudioContext();
+      const session = audioSessionId;
+      let localEl = null;
+      let localSrc = null;
       try {
-        mediaEl = new Audio();
-        mediaEl.crossOrigin = "anonymous";
-        mediaEl.src = url;
-        mediaEl.loop = true;
-        mediaSrc = audioCtx.createMediaElementSource(mediaEl);
-        mediaSrc.connect(analyser);
+        await ensureAudioContext();
+        if (session !== audioSessionId) return;
+        localEl = new Audio();
+        localEl.crossOrigin = "anonymous";
+        localEl.src = url;
+        localEl.loop = true;
+        localSrc = audioCtx.createMediaElementSource(localEl);
+        localSrc.connect(analyser);
         analyser.connect(audioCtx.destination);
-        await mediaEl.play();
+        mediaEl = localEl;
+        mediaSrc = localSrc;
+        await localEl.play();
+        if (session !== audioSessionId) {
+          try { localEl.pause(); localEl.src = ""; } catch {}
+          try { localSrc.disconnect(); } catch {}
+          return;
+        }
         audioMode = "stream";
         sourceLabel.textContent = label;
         setStatus(`Streaming live into WebAudio FFT: ${label}`);
       } catch (err) {
-        stopAllAudio();
-        setStatus(`Stream playback failed (${err.message}). Try another track.`, true);
+        if (session === audioSessionId) {
+          stopAllAudio();
+          setStatus(`Stream playback failed (${err.message}). Try another track.`, true);
+        }
       }
     }
 
     async function searchFreeStreams() {
       const prov = streamProvider.value;
       const q = streamQuery.value.trim() || "minimal techno";
-      trackList.innerHTML = `<div style="color:var(--muted);font-family:var(--mono);font-size:11px;">Searching ${prov} for "${q}"...</div>`;
+      setTrackListNotice(`Searching ${prov} for "${q}"...`);
       try {
         if (prov === "audius") {
           const resp = await fetch(`${AUDIUS_API}/tracks/search?query=${encodeURIComponent(q)}&limit=12`);
+          if (!resp.ok) throw new Error(`Audius HTTP ${resp.status}`);
           const json = await resp.json();
           const tracks = json.data || [];
-          trackList.innerHTML = "";
+          trackList.textContent = "";
           if (!tracks.length) {
-            trackList.innerHTML = `<div style="color:var(--muted);font-family:var(--mono);font-size:11px;">No Audius tracks found.</div>`;
+            setTrackListNotice("No Audius tracks found.");
             return;
           }
           for (const tr of tracks) {
             const row = document.createElement("div");
             row.className = "track-item";
+            const metaDiv = document.createElement("div");
+            metaDiv.className = "track-meta";
+            const titleDiv = document.createElement("div");
+            titleDiv.className = "track-title";
+            titleDiv.textContent = asText(tr.title, "Untitled");
+            const subDiv = document.createElement("div");
+            subDiv.className = "track-sub";
             const dur = tr.duration ? `${Math.floor(tr.duration / 60)}:${String(tr.duration % 60).padStart(2, "0")}` : "";
-            row.innerHTML = `
-              <div class="track-meta">
-                <div class="track-title">${(tr.title || "Untitled").replace(/</g, "&lt;")}</div>
-                <div class="track-sub">${(tr.user?.name || "Artist").replace(/</g, "&lt;")} // ${tr.genre || "Electronic"} ${dur}</div>
-              </div>
-              <button class="primary">Stream</button>
-            `;
-            row.querySelector("button").addEventListener("click", () => {
-              playCorsStreamUrl(`${AUDIUS_API}/tracks/${encodeURIComponent(tr.id)}/stream`, `Audius: ${tr.title}`);
+            subDiv.textContent = `${asText(tr.user?.name, "Artist")} // ${asText(tr.genre, "Electronic")} ${dur}`.trim();
+            metaDiv.append(titleDiv, subDiv);
+
+            const btn = document.createElement("button");
+            btn.className = "primary";
+            btn.textContent = "Stream";
+            btn.addEventListener("click", () => {
+              const tid = asText(tr.id, "");
+              if (!tid) return;
+              playCorsStreamUrl(`${AUDIUS_API}/tracks/${encodeURIComponent(tid)}/stream`, `Audius: ${asText(tr.title, tid)}`);
             });
+            row.append(metaDiv, btn);
             trackList.append(row);
           }
           setStatus(`Loaded ${tracks.length} free Audius tracks (direct CORS stream).`);
         } else {
-          const aq = `collection:netlabels AND mediatype:audio AND licenseurl:*creativecommons.org* AND (${q})`;
+          const safeQ = escapeLuceneQuery(q);
+          const aq = `collection:netlabels AND mediatype:audio AND licenseurl:*creativecommons.org* AND (${safeQ})`;
           const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(aq)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=licenseurl&sort[]=downloads+desc&rows=12&output=json`;
           const resp = await fetch(url);
+          if (!resp.ok) throw new Error(`Internet Archive HTTP ${resp.status}`);
           const json = await resp.json();
           const docs = json.response?.docs || [];
-          trackList.innerHTML = "";
+          trackList.textContent = "";
           if (!docs.length) {
-            trackList.innerHTML = `<div style="color:var(--muted);font-family:var(--mono);font-size:11px;">No CC Netlabel releases found.</div>`;
+            setTrackListNotice("No CC Netlabel releases found.");
             return;
           }
           for (const doc of docs) {
+            const ident = asText(doc.identifier, "");
+            if (!ident) continue;
+            const titleText = asText(doc.title, ident);
+            const creatorText = asText(doc.creator, "Netlabel");
             const row = document.createElement("div");
             row.className = "track-item";
-            row.innerHTML = `
-              <div class="track-meta">
-                <div class="track-title">${(doc.title || doc.identifier).replace(/</g, "&lt;")}</div>
-                <div class="track-sub">${(doc.creator || "Netlabel").replace(/</g, "&lt;")} // CC Netlabel</div>
-              </div>
-              <button class="primary">Load CC</button>
-            `;
-            row.querySelector("button").addEventListener("click", async () => {
-              setStatus(`Resolving CC MP3/OGG stream for ${doc.identifier}...`);
-              const mResp = await fetch(`https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`);
-              const meta = await mResp.json();
-              const audioFile = (meta.files || []).find((f) => /\.(mp3|ogg)$/i.test(f.name || "") && !/_64kb/i.test(f.name || ""));
-              if (!audioFile) {
-                setStatus(`No streamable MP3/OGG found in ${doc.identifier}`, true);
-                return;
+            const metaDiv = document.createElement("div");
+            metaDiv.className = "track-meta";
+            const titleDiv = document.createElement("div");
+            titleDiv.className = "track-title";
+            titleDiv.textContent = titleText;
+            const subDiv = document.createElement("div");
+            subDiv.className = "track-sub";
+            subDiv.textContent = `${creatorText} // CC Netlabel`;
+            metaDiv.append(titleDiv, subDiv);
+
+            const btn = document.createElement("button");
+            btn.className = "primary";
+            btn.textContent = "Load CC";
+            btn.addEventListener("click", async () => {
+              try {
+                setStatus(`Resolving CC MP3/OGG stream for ${ident}...`);
+                const mResp = await fetch(`https://archive.org/metadata/${encodeURIComponent(ident)}`);
+                if (!mResp.ok) throw new Error(`Metadata HTTP ${mResp.status}`);
+                const meta = await mResp.json();
+                const licUrl = meta.metadata?.licenseurl || meta.metadata?.license;
+                if (!isPermissiveCcUrl(licUrl)) {
+                  setStatus(`Skipped ${ident}: license is not permissive CC-BY / CC-BY-SA / CC0.`, true);
+                  return;
+                }
+                const audioFile = (meta.files || []).find((f) => {
+                  const name = asText(f.name, "");
+                  if (!/\.(mp3|ogg)$/i.test(name) || /_64kb/i.test(name)) return false;
+                  if (name.startsWith("/") || name.includes("..") || name.includes("\\")) return false;
+                  return true;
+                });
+                if (!audioFile) {
+                  setStatus(`No streamable MP3/OGG found in ${ident}`, true);
+                  return;
+                }
+                const encodedPath = asText(audioFile.name, "").split("/").map(encodeURIComponent).join("/");
+                const sUrl = `https://archive.org/download/${encodeURIComponent(ident)}/${encodedPath}`;
+                await playCorsStreamUrl(sUrl, `Archive CC: ${titleText}`);
+              } catch (err) {
+                setStatus(`Archive load failed (${err.message}).`, true);
               }
-              const sUrl = `https://archive.org/download/${encodeURIComponent(doc.identifier)}/${encodeURIComponent(audioFile.name)}`;
-              await playCorsStreamUrl(sUrl, `Archive CC: ${doc.title || doc.identifier}`);
             });
+            row.append(metaDiv, btn);
             trackList.append(row);
           }
           setStatus(`Loaded ${docs.length} Creative Commons Internet Archive Netlabel releases.`);
@@ -550,56 +706,117 @@
 
     async function startDspWorklet() {
       stopAllAudio();
-      if (!currentArtifact.audio_dsp) {
+      const session = audioSessionId;
+      if (!currentArtifact?.audio_dsp) {
         setStatus("Current artifact is audio_to_visual (no audio_dsp). Stream a track or load WAV/MP3.", true);
         return;
       }
-      await ensureAudioContext();
+      if (DSP_BANNED_RE.test(currentArtifact.audio_dsp)) {
+        setStatus("Blocked DSP code: contains forbidden identifier.", true);
+        return;
+      }
+      await ensureAudioContext(workletModulesLoaded >= 8);
+      if (session !== audioSessionId) return;
+
       const preludeClean = DSP_PRELUDE_SRC.replace(/export\s+function\s+createDspHost/, "function createDspHost");
-      const procName = "pr-dsp-" + Date.now();
+      const procName = "pr-dsp-" + (++workletCounter);
       const workletSrc = `
+        "use strict";
         ${preludeClean}
         const H = createDspHost(sampleRate);
         ${currentArtifact.audio_dsp}
         class PhasenraumProcessor extends AudioWorkletProcessor {
           constructor(options) {
             super();
-            this.P = { ...(options.processorOptions.params || {}) };
+            this.stopped = false;
+            this.P = Object.create(null);
+            const initial = (options.processorOptions && options.processorOptions.params) || {};
+            for (const [k, v] of Object.entries(initial)) {
+              if (Number.isFinite(v)) this.P[k] = v;
+            }
             this.H = H;
-            this.S = init(sampleRate, this.P, this.H);
             this.n = 0;
+            try {
+              this.S = init(sampleRate, this.P, this.H);
+            } catch (err) {
+              this.stopped = true;
+              this.port.postMessage({ type: "error", message: String(err && err.message || err) });
+            }
             this.port.onmessage = (e) => {
-              if (e.data && e.data.type === "params") Object.assign(this.P, e.data.params);
+              if (!e.data) return;
+              if (e.data.type === "stop") {
+                this.stopped = true;
+              } else if (e.data.type === "params" && e.data.params) {
+                for (const [k, v] of Object.entries(e.data.params)) {
+                  if (Number.isFinite(v)) this.P[k] = v;
+                }
+              }
             };
           }
           process(_inputs, outputs) {
+            if (this.stopped) return false;
             const out = outputs[0];
+            if (!out || !out[0]) return true;
             const L = out[0];
             const R = out[1] || out[0];
             let lastM = [0, 0, 0, 0];
-            for (let i = 0; i < L.length; i++) {
-              const res = sample(this.n / sampleRate, this.n, sampleRate, this.P, this.S, this.H);
-              L[i] = Number.isFinite(res[0]) ? Math.max(-1, Math.min(1, res[0])) : 0;
-              R[i] = Number.isFinite(res[1]) ? Math.max(-1, Math.min(1, res[1])) : L[i];
-              lastM = [res[2] || 0, res[3] || 0, res[4] || 0, res[5] || 0];
-              this.n++;
+            try {
+              for (let i = 0; i < L.length; i++) {
+                const res = sample(this.n / sampleRate, this.n, sampleRate, this.P, this.S, this.H);
+                if (!Array.isArray(res) || res.length < 2) {
+                  throw new Error("sample() must return an array of at least [L, R]");
+                }
+                const lVal = Number.isFinite(res[0]) ? Math.max(-1, Math.min(1, res[0])) : 0;
+                const rVal = Number.isFinite(res[1]) ? Math.max(-1, Math.min(1, res[1])) : lVal;
+                L[i] = lVal;
+                R[i] = rVal;
+                lastM = [
+                  Number.isFinite(res[2]) ? res[2] : 0,
+                  Number.isFinite(res[3]) ? res[3] : 0,
+                  Number.isFinite(res[4]) ? res[4] : 0,
+                  Number.isFinite(res[5]) ? res[5] : 0,
+                ];
+                this.n++;
+              }
+            } catch (err) {
+              this.stopped = true;
+              this.port.postMessage({ type: "error", message: String(err && err.message || err) });
+              return false;
             }
-            if ((this.n % 512) < 128) this.port.postMessage(lastM);
+            if ((this.n % 512) < 128) this.port.postMessage({ type: "math", values: lastM });
             return true;
           }
         }
         registerProcessor("${procName}", PhasenraumProcessor);
       `;
       const blobUrl = URL.createObjectURL(new Blob([workletSrc], { type: "application/javascript" }));
-      await audioCtx.audioWorklet.addModule(blobUrl);
-      URL.revokeObjectURL(blobUrl);
+      try {
+        await audioCtx.audioWorklet.addModule(blobUrl);
+        workletModulesLoaded++;
+      } finally {
+        URL.revokeObjectURL(blobUrl);
+      }
+      if (session !== audioSessionId) return;
 
-      workletNode = new AudioWorkletNode(audioCtx, procName, {
+      const node = new AudioWorkletNode(audioCtx, procName, {
         numberOfOutputs: 1,
         outputChannelCount: [2],
-        processorOptions: { params: paramValues },
+        processorOptions: { params: { ...paramValues } },
       });
-      workletNode.port.onmessage = (e) => { latestAudioMath = e.data; };
+      if (session !== audioSessionId) {
+        try { node.port.postMessage({ type: "stop" }); node.port.close(); node.disconnect(); } catch {}
+        return;
+      }
+      workletNode = node;
+      workletNode.port.onmessage = (e) => {
+        if (!e.data) return;
+        if (e.data.type === "math" && Array.isArray(e.data.values)) {
+          latestAudioMath = e.data.values;
+        } else if (e.data.type === "error") {
+          stopAllAudio();
+          setStatus(`DSP runtime error: ${e.data.message}`, true);
+        }
+      };
       workletNode.connect(analyser);
       analyser.connect(audioCtx.destination);
       audioMode = "dsp";
@@ -698,9 +915,10 @@
           currentArtifact.audio_dsp = codeEditor.value;
           await startDspWorklet();
         } else {
-          currentArtifact = JSON.parse(codeEditor.value);
+          const parsed = validateArtifactShape(JSON.parse(codeEditor.value));
+          compileMainShader(parsed.visual_shader);
+          currentArtifact = parsed;
           renderParamSliders();
-          compileMainShader(currentArtifact.visual_shader);
           setStatus("Loaded artifact JSON cleanly.");
           if (currentArtifact.audio_dsp) await startDspWorklet();
         }
@@ -720,16 +938,46 @@
       const file = e.target.files[0];
       if (!file) return;
       stopAllAudio();
-      await ensureAudioContext();
-      mediaEl = new Audio(URL.createObjectURL(file));
-      mediaEl.loop = true;
-      mediaSrc = audioCtx.createMediaElementSource(mediaEl);
-      mediaSrc.connect(analyser);
-      analyser.connect(audioCtx.destination);
-      await mediaEl.play();
-      audioMode = "file";
-      sourceLabel.textContent = `Local File: ${file.name}`;
-      setStatus(`Playing local audio file: ${file.name}`);
+      const session = audioSessionId;
+      const objUrl = URL.createObjectURL(file);
+      activeObjectUrl = objUrl;
+      try {
+        await ensureAudioContext();
+        if (session !== audioSessionId) {
+          URL.revokeObjectURL(objUrl);
+          return;
+        }
+        const localEl = new Audio(objUrl);
+        localEl.loop = true;
+        const localSrc = audioCtx.createMediaElementSource(localEl);
+        localSrc.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        mediaEl = localEl;
+        mediaSrc = localSrc;
+        await localEl.play();
+        if (session !== audioSessionId) {
+          try { localEl.pause(); localEl.src = ""; } catch {}
+          try { localSrc.disconnect(); } catch {}
+          return;
+        }
+        audioMode = "file";
+        sourceLabel.textContent = `Local File: ${file.name}`;
+        setStatus(`Playing local audio file: ${file.name}`);
+      } catch (err) {
+        if (session === audioSessionId) {
+          stopAllAudio();
+          setStatus(`Local audio playback failed (${err.message}).`, true);
+        }
+      }
+    });
+
+    window.addEventListener("pagehide", () => {
+      stopAllAudio();
+      if (audioCtx) {
+        try { audioCtx.close(); } catch {}
+      }
+      if (mainProg) gl.deleteProgram(mainProg);
+      if (blitProg) gl.deleteProgram(blitProg);
     });
 
     // Real-time 60fps render loop
@@ -797,7 +1045,7 @@
 
     function frame() {
       requestAnimationFrame(frame);
-      if (!mainProg || !currentArtifact) return;
+      if (glContextLost || !mainProg || !currentArtifact) return;
       const t = (performance.now() - tStart) / 1000.0;
       const a = extractLiveAudio(t);
       const bpm = currentArtifact.meta.bpm || 134.0;
