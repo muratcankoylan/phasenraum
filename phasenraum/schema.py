@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any, Literal
 
@@ -21,12 +22,16 @@ TechnoSubgenre = Literal[
 
 class ParamSpec(BaseModel):
     name: str = Field(..., pattern=r"^p[A-Za-z0-9_]{1,31}$")
-    min: float
-    max: float
-    default: float
+    min: float = Field(..., allow_inf_nan=False)
+    max: float = Field(..., allow_inf_nan=False)
+    default: float = Field(..., allow_inf_nan=False)
 
     @model_validator(mode="after")
     def _validate_bounds(self) -> "ParamSpec":
+        if not (math.isfinite(self.min) and math.isfinite(self.max) and math.isfinite(self.default)):
+            raise ValueError(f"Param {self.name}: min/max/default must be finite")
+        if not math.isfinite(self.max - self.min):
+            raise ValueError(f"Param {self.name}: range (max - min) overflows float")
         if not (self.min < self.max):
             raise ValueError(f"Param {self.name}: min ({self.min}) must be < max ({self.max})")
         if not (self.min <= self.default <= self.max):
@@ -42,13 +47,13 @@ class ArtifactMeta(BaseModel):
     style_id: str = Field(..., max_length=80)
     subgenre: TechnoSubgenre = "hypnotic_minimal"
     math_family: str = Field(..., max_length=160)
-    bpm: float = Field(default=132.0, ge=118.0, le=156.0)
-    duration_sec: float = Field(default=6.0, ge=4.0, le=12.0)
+    bpm: float = Field(default=132.0, ge=118.0, le=156.0, allow_inf_nan=False)
+    duration_sec: float = Field(default=6.0, ge=4.0, le=12.0, allow_inf_nan=False)
 
 
 class SynaesthesiaArtifact(BaseModel):
     meta: ArtifactMeta
-    params: list[ParamSpec] = Field(..., min_length=3, max_length=6)
+    params: list[ParamSpec] = Field(..., min_length=3, max_length=5)
     audio_dsp: str | None = Field(
         default=None,
         description="Pure JS defining init(sr, P) and sample(t, n, sr, P, S, H) -> [L, R, m0..m3]. Required for coupled_av and dual_style_blend.",
@@ -184,26 +189,53 @@ class RewardBreakdown(BaseModel):
     core_score: float = 0.0
 
 
-_JSON_FENCE_RE = re.compile(r"```(?:json)?\s*(\{[\s\S]*\})\s*```", re.IGNORECASE)
+_JSON_FENCE_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)\s*```", re.IGNORECASE)
+
+
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant rejected: {token}")
+
+
+def _decode_first_json_object(text: str) -> tuple[Any | None, str | None]:
+    decoder = json.JSONDecoder(parse_constant=_reject_non_finite_constant)
+    last_err: str | None = None
+    idx = text.find("{")
+    while idx != -1:
+        try:
+            obj, _end = decoder.raw_decode(text, idx)
+            if isinstance(obj, dict):
+                return obj, None
+        except (json.JSONDecodeError, ValueError) as exc:
+            last_err = str(exc)
+        idx = text.find("{", idx + 1)
+    return None, last_err or "No JSON object found in model completion"
 
 
 def parse_artifact_from_text(raw_text: str) -> tuple[SynaesthesiaArtifact | None, str | None]:
-    """Extract and validate a SynaesthesiaArtifact JSON object from model text."""
+    """Extract and validate a SynaesthesiaArtifact JSON object from model text.
+
+    Handles multiple fenced blocks (scanning last-to-first), trailing prose after
+    closing braces, and strictly rejects NaN/Infinity JSON constants.
+    """
     text = raw_text.strip()
-    match = _JSON_FENCE_RE.search(text)
-    candidate = match.group(1) if match else text
+    fences = _JSON_FENCE_RE.findall(text)
 
-    if not candidate.startswith("{"):
-        start = candidate.find("{")
-        end = candidate.rfind("}")
-        if start == -1 or end <= start:
-            return None, "No JSON object found in model completion"
-        candidate = candidate[start : end + 1]
+    payload: Any = None
+    last_err: str | None = None
 
-    try:
-        payload = json.loads(candidate)
-    except json.JSONDecodeError as exc:
-        return None, f"Invalid JSON: {exc.msg} at line {exc.lineno} col {exc.colno}"
+    # Prefer fenced JSON blocks from last to first (handles reasoning + final answer blocks)
+    for block in reversed(fences):
+        obj, err = _decode_first_json_object(block.strip())
+        if obj is not None:
+            payload = obj
+            break
+        last_err = err
+
+    if payload is None:
+        obj, err = _decode_first_json_object(text)
+        if obj is None:
+            return None, f"Invalid JSON: {err or last_err}"
+        payload = obj
 
     try:
         artifact = SynaesthesiaArtifact.model_validate(payload)

@@ -1,20 +1,31 @@
 #!/usr/bin/env node
 /**
  * PHASENRAUM Offline Audio DSP & Telemetry Worker.
- * Mode 1 (synth): executes model `audio_dsp` inside an isolated node:vm sandbox
- *   with zero access to process/fs/network, synthesizes stereo 44.1kHz PCM WAV,
- *   and extracts 30fps synchronized audio uniforms + uAudioMath[4].
- * Mode 2 (analyze_wav): loads an existing WAV file (e.g. SoundCloud ingest or
- *   counterfactual swap track) and extracts the exact same 30fps uniform stream.
+ * Mode 1 (synth): executes model `audio_dsp` inside a strict VM-realm-only node:vm
+ *   sandbox (zero host object references, frozen VM intrinsics, hard V8 timeout on
+ *   both init() and the sample loop, Float32 finite clamping) and extracts 30fps
+ *   synchronized audio uniforms + uAudioMath[4].
+ * Mode 2 (analyze_wav): loads an existing 16-bit PCM WAV file and extracts the exact
+ *   same 30fps uniform stream.
  */
 
 import fs from "node:fs";
+import path from "node:path";
 import vm from "node:vm";
-import { createDspHost } from "./dsp_prelude.js";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DSP_PRELUDE_SRC = fs
+  .readFileSync(path.join(__dirname, "dsp_prelude.js"), "utf8")
+  .replace(/^\s*export\s+function\s+createDspHost\b/m, "function createDspHost");
 
 const SAMPLE_RATE = 44100;
 const FPS = 30;
 const FFT_SIZE = 1024;
+
+function finiteOrZero(v) {
+  return typeof v === "number" && Number.isFinite(v) ? v : 0;
+}
 
 function writeWav16Stereo(filePath, left, right, sampleRate = SAMPLE_RATE) {
   const numSamples = left.length;
@@ -39,8 +50,8 @@ function writeWav16Stereo(filePath, left, right, sampleRate = SAMPLE_RATE) {
 
   let offset = 44;
   for (let i = 0; i < numSamples; i++) {
-    const l = Math.max(-1, Math.min(1, Number.isFinite(left[i]) ? left[i] : 0));
-    const r = Math.max(-1, Math.min(1, Number.isFinite(right[i]) ? right[i] : 0));
+    const l = Math.max(-1, Math.min(1, finiteOrZero(left[i])));
+    const r = Math.max(-1, Math.min(1, finiteOrZero(right[i])));
     buf.writeInt16LE(Math.round(l * 32767), offset);
     buf.writeInt16LE(Math.round(r * 32767), offset + 2);
     offset += 4;
@@ -91,7 +102,6 @@ function readWavToMonoStereo(filePath) {
   return { left, right, sampleRate: sr };
 }
 
-// Fast radix-2 FFT (real input -> magnitude spectrum)
 function fftMagnitude(realIn) {
   const N = realIn.length;
   const re = new Float32Array(N);
@@ -166,11 +176,11 @@ function extractFrameTelemetry(left, right, mathStreams, sr, bpm, durationSec) {
     let rmsAcc = 0;
     for (let i = 0; i < FFT_SIZE; i++) {
       const idx = Math.min(totalSamples - 1, start + i);
-      const mono = 0.5 * (left[idx] + right[idx]);
+      const mono = 0.5 * (finiteOrZero(left[idx]) + finiteOrZero(right[idx]));
       win[i] = mono;
       rmsAcc += mono * mono;
     }
-    const energy = Math.min(1.0, Math.sqrt(rmsAcc / FFT_SIZE) * 2.4);
+    const energy = finiteOrZero(Math.min(1.0, Math.sqrt(rmsAcc / FFT_SIZE) * 2.4));
 
     const mag = fftMagnitude(win);
     let sub = 0, lowMid = 0, highMid = 0, high = 0;
@@ -180,7 +190,7 @@ function extractFrameTelemetry(left, right, mathStreams, sr, bpm, durationSec) {
 
     for (let b = 1; b < mag.length; b++) {
       const hz = b * binHz;
-      const m = mag[b];
+      const m = finiteOrZero(mag[b]);
       const diff = m - prevMag[b];
       if (diff > 0) flux += diff;
       centNum += hz * m;
@@ -193,15 +203,14 @@ function extractFrameTelemetry(left, right, mathStreams, sr, bpm, durationSec) {
     }
     prevMag = mag;
 
-    const subNorm = Math.min(1.0, (sub / Math.max(1, subN)) * 4.2);
-    const lmNorm = Math.min(1.0, (lowMid / Math.max(1, lmN)) * 6.5);
-    const hmNorm = Math.min(1.0, (highMid / Math.max(1, hmN)) * 12.0);
-    const hiNorm = Math.min(1.0, (high / Math.max(1, hiN)) * 22.0);
-    const centroidNorm = Math.min(1.0, (centNum / centDen) / 6000.0);
-    const onset = Math.min(1.0, flux * 2.2);
+    const subNorm = finiteOrZero(Math.min(1.0, (sub / Math.max(1, subN)) * 4.2));
+    const lmNorm = finiteOrZero(Math.min(1.0, (lowMid / Math.max(1, lmN)) * 6.5));
+    const hmNorm = finiteOrZero(Math.min(1.0, (highMid / Math.max(1, hmN)) * 12.0));
+    const hiNorm = finiteOrZero(Math.min(1.0, (high / Math.max(1, hiN)) * 22.0));
+    const centroidNorm = finiteOrZero(Math.min(1.0, (centNum / centDen) / 6000.0));
+    const onset = finiteOrZero(Math.min(1.0, flux * 2.2));
 
-    // Smooth kick envelope driven by sub-band transient
-    const kickEnv = Math.max(subNorm, prevKickEnv * 0.72);
+    const kickEnv = finiteOrZero(Math.max(subNorm, prevKickEnv * 0.72));
     prevKickEnv = kickEnv;
 
     const t = f / FPS;
@@ -209,30 +218,29 @@ function extractFrameTelemetry(left, right, mathStreams, sr, bpm, durationSec) {
     const beatPhase = beats % 1.0;
     const barPhase = (beats / 4.0) % 1.0;
 
-    // 64-bin log-spaced spectrum + 64-sample waveform snapshot
     const spectrum64 = new Array(64);
     const waveform64 = new Array(64);
     for (let k = 0; k < 64; k++) {
       const fLo = 24 * Math.pow(500, k / 64);
       const bIdx = Math.min(mag.length - 1, Math.max(1, Math.round(fLo / binHz)));
-      spectrum64[k] = Math.min(1.0, mag[bIdx] * 8.0);
-      waveform64[k] = 0.5 + 0.5 * Math.max(-1, Math.min(1, win[k * 16]));
+      spectrum64[k] = finiteOrZero(Math.min(1.0, mag[bIdx] * 8.0));
+      waveform64[k] = finiteOrZero(0.5 + 0.5 * Math.max(-1, Math.min(1, win[k * 16])));
     }
 
     const mathVec = mathStreams
       ? [
-          mathStreams[0][center],
-          mathStreams[1][center],
-          mathStreams[2][center],
-          mathStreams[3][center],
+          finiteOrZero(mathStreams[0][center]),
+          finiteOrZero(mathStreams[1][center]),
+          finiteOrZero(mathStreams[2][center]),
+          finiteOrZero(mathStreams[3][center]),
         ]
       : [subNorm, lmNorm, hmNorm, hiNorm];
 
     frames.push({
       t,
-      bpm_norm: (bpm - 118) / 38.0,
-      beat_phase: beatPhase,
-      bar_phase: barPhase,
+      bpm_norm: finiteOrZero((bpm - 118) / 38.0),
+      beat_phase: finiteOrZero(beatPhase),
+      bar_phase: finiteOrZero(barPhase),
       kick_env: kickEnv,
       energy,
       sub: subNorm,
@@ -251,86 +259,88 @@ function extractFrameTelemetry(left, right, mathStreams, sr, bpm, durationSec) {
 
 function runSynthPayload(req) {
   const sr = SAMPLE_RATE;
-  const durationSec = Number(req.duration_sec ?? 6.0);
+  const durationSec = Math.max(1.0, Math.min(15.0, Number(req.duration_sec ?? 6.0)));
   const bpm = Number(req.bpm ?? 134.0);
-  const params = req.params ?? {};
   const totalSamples = Math.floor(sr * durationSec);
-  const host = createDspHost(sr);
+  const paramsJson = JSON.stringify(req.params ?? {});
 
-  const wrappedCode = `
-    "use strict";
-    ${req.audio_dsp}
-    if (typeof init !== "function" || typeof sample !== "function") {
-      throw new Error("audio_dsp must define both init(sr, P) and sample(t, n, sr, P, S, H)");
-    }
-    ({ init, sample });
-  `;
-
-  const sandbox = Object.create(null);
-  sandbox.Math = Math;
-  sandbox.Float32Array = Float32Array;
-  sandbox.Int32Array = Int32Array;
-  sandbox.Array = Array;
-  sandbox.Number = Number;
-  sandbox.H = host;
-  const context = vm.createContext(sandbox, {
+  // Pure VM-realm context: ZERO host objects injected (no host Math/Array/H/TypedArray)
+  // codeGeneration.strings=false blocks Function(...) inside the VM realm as well.
+  const context = vm.createContext(Object.create(null), {
     codeGeneration: { strings: false, wasm: false },
   });
 
-  const compiled = vm.runInContext(wrappedCode, context, { timeout: 600 });
-  const state = compiled.init(sr, Object.freeze({ ...params }), host);
-
-  const left = new Float32Array(totalSamples);
-  const right = new Float32Array(totalSamples);
-  const m0 = new Float32Array(totalSamples);
-  const m1 = new Float32Array(totalSamples);
-  const m2 = new Float32Array(totalSamples);
-  const m3 = new Float32Array(totalSamples);
-
-  // Execute chunked inside vm timeout guard (264k samples in ~60-120ms)
-  const runnerScript = new vm.Script(`
-    (function(__sample, __sr, __P, __S, __H, __N, __L, __R, __m0, __m1, __m2, __m3) {
+  // Evaluate dsp_prelude.js + model audio_dsp inside a SINGLE V8-optimizable IIFE
+  // within a pure VM-realm context (zero host objects, codeGeneration.strings=false,
+  // clean subprocess env, hard V8 timeout covering init() + full sample loop).
+  const singlePassSrc = `
+    "use strict";
+    (function() {
+      ${DSP_PRELUDE_SRC}
+      const __sr = ${sr};
+      const __N = ${totalSamples};
+      const __P = JSON.parse(${JSON.stringify(paramsJson)});
+      const H = createDspHost(__sr);
+      ${req.audio_dsp}
+      if (typeof init !== "function" || typeof sample !== "function") {
+        throw new Error("audio_dsp must define both init(sr, P) and sample(t, n, sr, P, S, H)");
+      }
+      const S = init(__sr, __P, H);
+      const L = new Float32Array(__N);
+      const R = new Float32Array(__N);
+      const m0 = new Float32Array(__N);
+      const m1 = new Float32Array(__N);
+      const m2 = new Float32Array(__N);
+      const m3 = new Float32Array(__N);
       let nanCount = 0;
+      const invSr = 1.0 / __sr;
       for (let n = 0; n < __N; n++) {
-        const out = __sample(n / __sr, n, __sr, __P, __S, __H);
+        const out = sample(n * invSr, n, __sr, __P, S, H);
+        if (!out || out.length < 2) {
+          nanCount++;
+          continue;
+        }
         const l = out[0];
         const r = out[1];
-        if (!Number.isFinite(l) || !Number.isFinite(r)) {
+        if (!Number.isFinite(l) || !Number.isFinite(r) || Math.abs(l) > 3.4e38 || Math.abs(r) > 3.4e38) {
           nanCount++;
-          __L[n] = 0;
-          __R[n] = 0;
+          L[n] = 0;
+          R[n] = 0;
         } else {
-          __L[n] = l;
-          __R[n] = r;
+          L[n] = l < -1 ? -1 : (l > 1 ? 1 : l);
+          R[n] = r < -1 ? -1 : (r > 1 ? 1 : r);
         }
-        __m0[n] = Number.isFinite(out[2]) ? Math.max(-1, Math.min(1, out[2])) : 0;
-        __m1[n] = Number.isFinite(out[3]) ? Math.max(-1, Math.min(1, out[3])) : 0;
-        __m2[n] = Number.isFinite(out[4]) ? Math.max(-1, Math.min(1, out[4])) : 0;
-        __m3[n] = Number.isFinite(out[5]) ? Math.max(-1, Math.min(1, out[5])) : 0;
+        const v0 = out[2], v1 = out[3], v2 = out[4], v3 = out[5];
+        m0[n] = (Number.isFinite(v0) && Math.abs(v0) <= 3.4e38) ? (v0 < -1 ? -1 : (v0 > 1 ? 1 : v0)) : 0;
+        m1[n] = (Number.isFinite(v1) && Math.abs(v1) <= 3.4e38) ? (v1 < -1 ? -1 : (v1 > 1 ? 1 : v1)) : 0;
+        m2[n] = (Number.isFinite(v2) && Math.abs(v2) <= 3.4e38) ? (v2 < -1 ? -1 : (v2 > 1 ? 1 : v2)) : 0;
+        m3[n] = (Number.isFinite(v3) && Math.abs(v3) <= 3.4e38) ? (v3 < -1 ? -1 : (v3 > 1 ? 1 : v3)) : 0;
       }
-      return nanCount;
-    })
-  `);
+      return {
+        nanCount,
+        leftBuf: L.buffer,
+        rightBuf: R.buffer,
+        m0Buf: m0.buffer,
+        m1Buf: m1.buffer,
+        m2Buf: m2.buffer,
+        m3Buf: m3.buffer,
+      };
+    })();
+  `;
 
-  const runLoop = runnerScript.runInContext(context, { timeout: 2500 });
-  const nanCount = runLoop(
-    compiled.sample,
-    sr,
-    Object.freeze({ ...params }),
-    state,
-    host,
-    totalSamples,
-    left,
-    right,
-    m0,
-    m1,
-    m2,
-    m3
-  );
-
+  const vmOut = vm.runInContext(singlePassSrc, context, { timeout: 3500 });
+  const nanCount = Number(vmOut.nanCount);
   if (nanCount > 0) {
     throw new Error(`Audio DSP produced ${nanCount} NaN/Inf samples`);
   }
+
+  // Copy raw ArrayBuffers into fresh host-realm Float32Arrays
+  const left = new Float32Array(new Float32Array(vmOut.leftBuf));
+  const right = new Float32Array(new Float32Array(vmOut.rightBuf));
+  const m0 = new Float32Array(new Float32Array(vmOut.m0Buf));
+  const m1 = new Float32Array(new Float32Array(vmOut.m1Buf));
+  const m2 = new Float32Array(new Float32Array(vmOut.m2Buf));
+  const m3 = new Float32Array(new Float32Array(vmOut.m3Buf));
 
   if (req.out_wav_path) {
     writeWav16Stereo(req.out_wav_path, left, right, sr);

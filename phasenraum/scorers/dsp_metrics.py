@@ -55,16 +55,22 @@ def evaluate_techno_dsp(wav_path: str | Path, target_bpm: float = 134.0) -> DspT
 
     # STFT spectral analysis
     freqs, times, zxx = stft(y_centered, fs=sr, nperseg=1024, noverlap=512)
-    mag = np.abs(zxx) + 1e-10
-    power = mag**2
+    mag_raw = np.abs(zxx)
+    power = mag_raw**2
 
-    # Spectral flatness (Wiener entropy) over audible musical band (30Hz - 12kHz)
-    # ~0.0004 = pure sine drone, ~0.8+ = white noise, 0.008..0.35 = clean techno
+    # Compute spectral flatness EXCLUSIVELY on active frames (blocks silence-padded sine bypass)
     audible_mask = (freqs >= 30) & (freqs <= 12000)
-    mag_aud = mag[audible_mask]
+    frame_power = np.sum(power[audible_mask], axis=0)
+    max_fp = float(np.max(frame_power)) if frame_power.size else 0.0
+    active_mask = frame_power > max(max_fp * 1e-4, 1e-12)
+    active_frac = float(np.mean(active_mask)) if frame_power.size else 0.0
+    if active_frac < 0.35:
+        reasons.append(f"Audio mostly silent (active_frame_fraction={active_frac:.2f})")
+
+    mag_aud = np.maximum(mag_raw[audible_mask][:, active_mask] if np.any(active_mask) else mag_raw[audible_mask], 1e-10)
     geo_mean = np.exp(np.mean(np.log(mag_aud), axis=0))
     arith_mean = np.mean(mag_aud, axis=0)
-    flatness = float(np.median(geo_mean / (arith_mean + 1e-10)))
+    flatness = float(np.median(geo_mean / np.maximum(arith_mean, 1e-10)))
 
     # Club frequency balance ratios
     total_pow = float(np.sum(power) + 1e-12)
@@ -76,6 +82,7 @@ def evaluate_techno_dsp(wav_path: str | Path, target_bpm: float = 134.0) -> DspT
     high_ratio = float(np.sum(power[high_mask]) / total_pow)
 
     # Onset flux envelope & BPM autocorrelation in techno window [118..154 BPM]
+    mag = mag_raw + 1e-10
     flux = np.maximum(0.0, np.diff(np.log1p(mag * 40.0), axis=1)).sum(axis=0)
     flux_centered = flux - np.mean(flux)
     flux_norm = float(np.dot(flux_centered, flux_centered) + 1e-12)
@@ -111,7 +118,6 @@ def evaluate_techno_dsp(wav_path: str | Path, target_bpm: float = 134.0) -> DspT
             float(1.0 - np.dot(sec_profiles[i], sec_profiles[i + 1]))
             for i in range(len(sec_profiles) - 1)
         ]
-        # Healthy evolving techno groove changes subtly across bars (0.01..0.28)
         mean_evo = float(np.mean(diffs))
         bar_evo_score = _band_score(mean_evo, 0.008, 0.30, 0.012)
     else:
@@ -193,6 +199,30 @@ def _max_lag_corr(a: np.ndarray, b: np.ndarray, max_lag: int = 3) -> tuple[float
     return float(np.clip(best_r, 0.0, 1.0)), best_lag
 
 
+def _channel_strobe_score(sig: np.ndarray, fps: float = 30.0) -> float:
+    """Detect photosensitive flashes (3-15 Hz) via both multi-lag alternation and FFT flash amplitude."""
+    if sig.size < 12:
+        return 0.0
+    d1 = np.diff(sig)
+    # Period-2 (15 Hz) rapid sign flip
+    alt1 = (d1[:-1] * d1[1:] < -0.009) & (np.abs(d1[:-1]) > 0.095) & (np.abs(d1[1:]) > 0.095)
+    r_alt1 = float(np.sum(alt1)) / max(1, len(d1) - 1)
+    # Period-4 (7.5 Hz) lag-2 sign flip (e.g. 2 frames bright, 2 frames dark)
+    d2 = sig[2:] - sig[:-2]
+    alt2 = (d2[:-2] * d2[2:] < -0.012) & (np.abs(d2[:-2]) > 0.11) & (np.abs(d2[2:]) > 0.11)
+    r_alt2 = float(np.sum(alt2)) / max(1, len(d2) - 2)
+    # Single-frame extreme flash jump
+    extreme = float(np.mean(np.abs(d1) > 0.25))
+    # 4.5-15 Hz sustained sinusoidal/square flash amplitude (RMS amplitude > 0.085 in seizure band)
+    x = sig - np.mean(sig)
+    spec = np.abs(np.fft.rfft(x)) / max(1, len(x))
+    freqs = np.fft.rfftfreq(len(x), d=1.0 / fps)
+    seizure_band = (freqs >= 4.5) & (freqs <= 15.0)
+    band_rms = float(np.sqrt(np.sum(2.0 * (spec[seizure_band] ** 2)))) if np.any(seizure_band) else 0.0
+    r_fft = float(np.clip((band_rms - 0.075) / 0.10, 0.0, 1.0))
+    return float(max(r_alt1, r_alt2, extreme, r_fft))
+
+
 def evaluate_visual_sync(
     audio_frames: list[dict[str, Any]],
     visual_series: dict[str, np.ndarray],
@@ -202,33 +232,33 @@ def evaluate_visual_sync(
     swapped_audio_l1_diff: float,
     param_l1_diffs: list[float],
 ) -> VisualSyncTelemetry:
-    """Compute cross-modal sync, strobe anti-cheat, counterfactual audio swap, and param editability."""
+    """Compute spatially grounded cross-modal sync, multi-band strobe anti-cheat, and param editability."""
     reasons: list[str] = []
 
     if spatial_variance < 1e-4:
         reasons.append(f"Rendered frames are blank/solid color (spatial_variance={spatial_variance:.6f})")
 
+    # Spatial motion (mean-luminance-centered) and spatial edge energy block uniform-tint hacks
     v_flow = visual_series["motion_l1"]
-    v_lum_delta = visual_series["lum_delta"]
     v_edge = visual_series["edge_energy"]
     v_lum = visual_series["mean_lum"]
+    raw_motion = visual_series.get("raw_motion_l1", v_flow)
 
     temporal_delta_mean = float(np.mean(v_flow)) if v_flow.size else 0.0
-    max_frame_l1 = float(np.max(v_flow)) if v_flow.size else 0.0
+    max_frame_l1 = float(np.max(raw_motion)) if raw_motion.size else 0.0
 
-    # Strobe anti-cheat: detect epileptic full-screen alternating brightness flashes
-    # Distinguishes legitimate 16th-note techno shimmer from frame-alternating high-contrast strobing
-    lum_diff = np.diff(v_lum) if v_lum.size > 4 else np.zeros(1)
-    strong_alt = (
-        (lum_diff[:-1] * lum_diff[1:] < -0.009)
-        & (np.abs(lum_diff[:-1]) > 0.095)
-        & (np.abs(lum_diff[1:]) > 0.095)
-    )
-    sign_flips = float(np.sum(strong_alt)) / max(1, len(lum_diff) - 1)
-    extreme_flash = float(np.mean(np.abs(lum_diff) > 0.25)) if lum_diff.size else 0.0
-    strobe_ratio = float(max(sign_flips, extreme_flash))
+    # Multi-channel & spatial-quadrant strobe anti-cheat (3-15 Hz + isoluminant RGB + split-screen)
+    strobe_candidates = [_channel_strobe_score(v_lum)]
+    mean_rgb = visual_series.get("mean_rgb")
+    if mean_rgb is not None and mean_rgb.ndim == 2 and mean_rgb.shape[1] == 3:
+        for ch in range(3):
+            strobe_candidates.append(_channel_strobe_score(mean_rgb[:, ch]))
+    quad_lum = visual_series.get("quad_lum")
+    if quad_lum is not None and quad_lum.ndim == 2:
+        for q in range(quad_lum.shape[1]):
+            strobe_candidates.append(_channel_strobe_score(quad_lum[:, q]))
+    strobe_ratio = float(max(strobe_candidates))
 
-    # Build normalized audio signals
     audio_signals = {
         "energy": np.array([f["energy"] for f in audio_frames], dtype=np.float32),
         "sub": np.array([f["sub"] for f in audio_frames], dtype=np.float32),
@@ -238,9 +268,9 @@ def evaluate_visual_sync(
         "onset": np.array([f["onset"] for f in audio_frames], dtype=np.float32),
         "kick_env": np.array([f["kick_env"] for f in audio_frames], dtype=np.float32),
     }
-    visual_targets = [v_flow, v_lum_delta, v_edge, v_lum]
+    # Strictly spatial targets (raw global luminance v_lum excluded to prevent flat brightness-tint hacks)
+    visual_targets = [v_flow, v_edge]
 
-    # Align lengths (skip first 4 warmup frames for feedback buffers)
     start = min(4, max(0, len(v_flow) - 12))
     best_r = 0.0
     best_band = ""
@@ -254,7 +284,7 @@ def evaluate_visual_sync(
                 best_band = band_name
                 best_lag = lag
 
-    # Counterfactual anti-metronome check
+    # Counterfactual anti-metronome check (computed on mean-centered spatial frames)
     cf_ok = (silent_l1_diff >= 0.03) and (swapped_audio_l1_diff >= 0.02)
     cf_mult = 1.0 if cf_ok else 0.0
     if not cf_ok:
@@ -263,7 +293,6 @@ def evaluate_visual_sync(
             f"swapped_diff={swapped_audio_l1_diff:.4f})"
         )
 
-    # Strobe penalty multiplier
     strobe_mult = 1.0
     if strobe_ratio > 0.35 or max_frame_l1 > 0.50:
         strobe_mult = 0.15
@@ -271,12 +300,10 @@ def evaluate_visual_sync(
             f"Strobe anti-cheat triggered (strobe_ratio={strobe_ratio:.3f}, max_frame_l1={max_frame_l1:.3f})"
         )
 
-    # Motion sanity: reject dead static frames
     motion_score = _band_score(temporal_delta_mean, 0.008, 0.16, 0.008)
     raw_sync = 0.72 * best_r + 0.18 * motion_score + 0.10 * radial_depth_score
     av_sync_score = float(np.clip(raw_sync * cf_mult * strobe_mult, 0.0, 1.0))
 
-    # Parametric editability check (all perturbed variants must visibly respond without breaking)
     valid_perts = [0.015 <= d <= 0.55 for d in param_l1_diffs]
     param_valid = len(param_l1_diffs) > 0 and all(valid_perts)
     if param_l1_diffs:

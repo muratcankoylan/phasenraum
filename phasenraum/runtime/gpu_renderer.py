@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import os
 import platform
+import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -51,25 +53,46 @@ def build_fragment_shader(model_shader: str, webgl2: bool = False) -> str:
 
 
 def run_audio_worker(payload: dict[str, Any], timeout_sec: float = 8.0) -> dict[str, Any]:
-    proc = subprocess.run(
-        ["node", str(AUDIO_WORKER_PATH)],
-        input=json.dumps(payload).encode("utf-8"),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        timeout=timeout_sec,
-        check=False,
-    )
+    """Run Node DSP worker with stripped environment (zero API secrets) and timeout/JSON guards."""
+    clean_env = {
+        "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
+        "NODE_OPTIONS": "--max-old-space-size=128",
+    }
+    try:
+        proc = subprocess.run(
+            ["node", str(AUDIO_WORKER_PATH)],
+            input=json.dumps(payload).encode("utf-8"),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=timeout_sec,
+            env=clean_env,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": f"Audio worker timed out after {timeout_sec:.1f}s"}
+    except OSError as exc:
+        return {"ok": False, "error": f"Audio worker launch failed: {exc}"}
+
     stdout = proc.stdout.decode("utf-8", errors="replace").strip()
     if proc.returncode != 0 or not stdout:
         err = proc.stderr.decode("utf-8", errors="replace").strip() or stdout or f"exit {proc.returncode}"
         try:
             parsed = json.loads(stdout)
-            if "error" in parsed:
-                return {"ok": False, "error": parsed["error"]}
+            if isinstance(parsed, dict) and "error" in parsed:
+                return {"ok": False, "error": str(parsed["error"])}
         except Exception:  # noqa: BLE001
             pass
         return {"ok": False, "error": f"Audio worker failed: {err}"}
-    return json.loads(stdout)
+    try:
+        parsed = json.loads(stdout)
+        return parsed if isinstance(parsed, dict) else {"ok": False, "error": "Invalid audio worker response"}
+    except json.JSONDecodeError as exc:
+        return {"ok": False, "error": f"Malformed audio worker JSON: {exc}"}
+
+
+def _mean_center_rgb(rgb_f: np.ndarray) -> np.ndarray:
+    """Subtract frame-wide RGB mean so uniform brightness tints yield zero spatial difference."""
+    return rgb_f - np.mean(rgb_f, axis=(0, 1), keepdims=True)
 
 
 def make_silent_frames(template_frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -101,7 +124,6 @@ def make_breakdown_swapped_frames(template_frames: list[dict[str, Any]]) -> list
     swapped = []
     n = len(template_frames)
     for i, f in enumerate(template_frames):
-        # Drop kick/sub completely during first half, shift accent to offbeat highs & reverse energy contour
         in_drop = i > int(n * 0.65)
         bp = f["beat_phase"]
         offbeat = float(np.exp(-((bp - 0.5) ** 2) / 0.015))
@@ -142,29 +164,36 @@ class HeadlessShaderRenderer:
         self.width = width
         self.height = height
         self.ctx = self._create_context()
-        self.renderer_info = str(self.ctx.info.get("GL_RENDERER", "unknown"))
+        self.vbo: moderngl.Buffer | None = None
+        self.tex_a: moderngl.Texture | None = None
+        self.tex_b: moderngl.Texture | None = None
+        self.fbo_a: moderngl.Framebuffer | None = None
+        self.fbo_b: moderngl.Framebuffer | None = None
+        self.spec_tex: moderngl.Texture | None = None
+        self.wave_tex: moderngl.Texture | None = None
+        try:
+            self.renderer_info = str(self.ctx.info.get("GL_RENDERER", "unknown"))
+            quad = np.array([-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0], dtype="f4")
+            self.vbo = self.ctx.buffer(quad.tobytes())
 
-        # Fullscreen quad
-        quad = np.array([-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0], dtype="f4")
-        self.vbo = self.ctx.buffer(quad.tobytes())
+            self.tex_a = self.ctx.texture((width, height), 4, dtype="f1")
+            self.tex_b = self.ctx.texture((width, height), 4, dtype="f1")
+            for tex in (self.tex_a, self.tex_b):
+                tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
+                tex.repeat_x = False
+                tex.repeat_y = False
+            self.fbo_a = self.ctx.framebuffer(color_attachments=[self.tex_a])
+            self.fbo_b = self.ctx.framebuffer(color_attachments=[self.tex_b])
 
-        # Ping-pong FBOs
-        self.tex_a = self.ctx.texture((width, height), 4, dtype="f1")
-        self.tex_b = self.ctx.texture((width, height), 4, dtype="f1")
-        for tex in (self.tex_a, self.tex_b):
-            tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
-            tex.repeat_x = False
-            tex.repeat_y = False
-        self.fbo_a = self.ctx.framebuffer(color_attachments=[self.tex_a])
-        self.fbo_b = self.ctx.framebuffer(color_attachments=[self.tex_b])
-
-        # 1D audio textures stored as 64x1 R32F
-        self.spec_tex = self.ctx.texture((64, 1), 1, dtype="f4")
-        self.wave_tex = self.ctx.texture((64, 1), 1, dtype="f4")
-        for tex in (self.spec_tex, self.wave_tex):
-            tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
-            tex.repeat_x = False
-            tex.repeat_y = False
+            self.spec_tex = self.ctx.texture((64, 1), 1, dtype="f4")
+            self.wave_tex = self.ctx.texture((64, 1), 1, dtype="f4")
+            for tex in (self.spec_tex, self.wave_tex):
+                tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
+                tex.repeat_x = False
+                tex.repeat_y = False
+        except Exception:
+            self.release()
+            raise
 
     @staticmethod
     def _create_context() -> moderngl.Context:
@@ -174,6 +203,7 @@ class HeadlessShaderRenderer:
         return moderngl.create_standalone_context(require=330)
 
     def _clear_ping_pong(self) -> None:
+        assert self.fbo_a is not None and self.fbo_b is not None
         self.fbo_a.use()
         self.ctx.clear(0.0, 0.0, 0.0, 1.0)
         self.fbo_b.use()
@@ -191,28 +221,35 @@ class HeadlessShaderRenderer:
         capture_indices: set[int] | None = None,
     ) -> dict[str, Any]:
         frag_src = build_fragment_shader(model_shader, webgl2=False)
-        prog = self.ctx.program(vertex_shader=_VERTEX_SHADER, fragment_shader=frag_src)
-        vao = self.ctx.simple_vertex_array(prog, self.vbo, "in_pos")
-
+        prog: moderngl.Program | None = None
+        vao: moderngl.VertexArray | None = None
         try:
+            prog = self.ctx.program(vertex_shader=_VERTEX_SHADER, fragment_shader=frag_src)
+            vao = self.ctx.simple_vertex_array(prog, self.vbo, "in_pos")
             self._clear_ping_pong()
             p_padded = (param_values + [0.5] * 5)[:5]
             n_frames = len(frames)
             motion_l1 = np.zeros(n_frames, dtype=np.float32)
+            raw_motion_l1 = np.zeros(n_frames, dtype=np.float32)
             lum_delta = np.zeros(n_frames, dtype=np.float32)
             edge_energy = np.zeros(n_frames, dtype=np.float32)
             mean_lum = np.zeros(n_frames, dtype=np.float32)
+            mean_rgb = np.zeros((n_frames, 3), dtype=np.float32)
+            quad_lum = np.zeros((n_frames, 4), dtype=np.float32)
             spatial_vars = []
             radial_scores = []
             captured: dict[int, np.ndarray] = {}
             prev_rgb: np.ndarray | None = None
+            prev_centered: np.ndarray | None = None
 
-            # Precompute radial mask for radial light & depth measurement
             yy, xx = np.mgrid[0 : self.height, 0 : self.width]
             rr = np.sqrt(((xx / (self.width - 1)) - 0.5) ** 2 + ((yy / (self.height - 1)) - 0.5) ** 2)
             inner_mask = rr < 0.25
             outer_mask = rr > 0.38
+            hh = self.height // 2
+            hw = self.width // 2
 
+            assert self.tex_a and self.tex_b and self.fbo_a and self.fbo_b and self.spec_tex and self.wave_tex
             for idx, f in enumerate(frames):
                 src_tex = self.tex_a if idx % 2 == 0 else self.tex_b
                 dst_fbo = self.fbo_b if idx % 2 == 0 else self.fbo_a
@@ -252,21 +289,28 @@ class HeadlessShaderRenderer:
 
                 raw = dst_fbo.read(components=3, dtype="f1")
                 rgb = np.frombuffer(raw, dtype=np.uint8).reshape(self.height, self.width, 3)
-                # Flip vertically so y=0 is top (matches image coordinates)
                 rgb = np.flipud(rgb)
                 rgb_f = rgb.astype(np.float32) / 255.0
                 lum = 0.2126 * rgb_f[:, :, 0] + 0.7152 * rgb_f[:, :, 1] + 0.0722 * rgb_f[:, :, 2]
 
                 mean_lum[idx] = float(np.mean(lum))
-                # Edge/high-freq gradient energy
+                mean_rgb[idx] = np.mean(rgb_f, axis=(0, 1))
+                quad_lum[idx, 0] = float(np.mean(lum[:hh, :hw]))
+                quad_lum[idx, 1] = float(np.mean(lum[:hh, hw:]))
+                quad_lum[idx, 2] = float(np.mean(lum[hh:, :hw]))
+                quad_lum[idx, 3] = float(np.mean(lum[hh:, hw:]))
+
                 gx = np.abs(np.diff(lum, axis=1)).mean()
                 gy = np.abs(np.diff(lum, axis=0)).mean()
                 edge_energy[idx] = float(gx + gy)
 
-                if prev_rgb is not None:
-                    motion_l1[idx] = float(np.mean(np.abs(rgb_f - prev_rgb)))
+                centered = _mean_center_rgb(rgb_f)
+                if prev_rgb is not None and prev_centered is not None:
+                    motion_l1[idx] = float(np.mean(np.abs(centered - prev_centered)))
+                    raw_motion_l1[idx] = float(np.mean(np.abs(rgb_f - prev_rgb)))
                     lum_delta[idx] = float(abs(mean_lum[idx] - mean_lum[idx - 1]))
                 prev_rgb = rgb_f
+                prev_centered = centered
 
                 if idx % 15 == 0 or (capture_indices and idx in capture_indices):
                     spatial_vars.append(float(np.var(rgb_f)))
@@ -278,26 +322,38 @@ class HeadlessShaderRenderer:
 
             return {
                 "motion_l1": motion_l1,
+                "raw_motion_l1": raw_motion_l1,
                 "lum_delta": lum_delta,
                 "edge_energy": edge_energy,
                 "mean_lum": mean_lum,
+                "mean_rgb": mean_rgb,
+                "quad_lum": quad_lum,
                 "spatial_variance": float(np.mean(spatial_vars)) if spatial_vars else 0.0,
                 "radial_depth_score": float(np.mean(radial_scores)) if radial_scores else 0.0,
                 "captured": captured,
             }
         finally:
-            vao.release()
-            prog.release()
+            if vao is not None:
+                vao.release()
+            if prog is not None:
+                prog.release()
 
     def release(self) -> None:
-        self.vbo.release()
-        self.fbo_a.release()
-        self.fbo_b.release()
-        self.tex_a.release()
-        self.tex_b.release()
-        self.spec_tex.release()
-        self.wave_tex.release()
-        self.ctx.release()
+        for res in (
+            self.vbo,
+            self.fbo_a,
+            self.fbo_b,
+            self.tex_a,
+            self.tex_b,
+            self.spec_tex,
+            self.wave_tex,
+            self.ctx,
+        ):
+            if res is not None:
+                try:
+                    res.release()
+                except Exception:  # noqa: BLE001
+                    pass
 
 
 def save_contact_sheet(frames_rgb: list[np.ndarray], out_path: Path, tile_size: int = 256) -> None:
@@ -319,48 +375,50 @@ def save_diagnostic_plot(
 ) -> None:
     """Create the Turn 1 -> Turn 2 spectrogram + audio-visual coupling diagnostic PNG."""
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.4, 4.8), dpi=100, facecolor="#0d0f12")
-    for ax in (ax1, ax2):
-        ax.set_facecolor("#111419")
-        ax.tick_params(colors="#c8d0d8", labelsize=8)
-        for sp in ax.spines.values():
-            sp.set_color("#2a313c")
+    try:
+        for ax in (ax1, ax2):
+            ax.set_facecolor("#111419")
+            ax.tick_params(colors="#c8d0d8", labelsize=8)
+            for sp in ax.spines.values():
+                sp.set_color("#2a313c")
 
-    times = np.array([f["t"] for f in audio_frames], dtype=np.float32)
+        times = np.array([f["t"] for f in audio_frames], dtype=np.float32)
 
-    if wav_path and wav_path.exists():
-        from phasenraum.scorers.dsp_metrics import _read_wav_mono
+        if wav_path and wav_path.exists():
+            from phasenraum.scorers.dsp_metrics import _read_wav_mono
 
-        y, sr = _read_wav_mono(wav_path)
-        freqs, t_stft, zxx = stft(y, fs=sr, nperseg=1024, noverlap=512)
-        db = 20.0 * np.log10(np.abs(zxx) + 1e-6)
-        max_bin = np.searchsorted(freqs, 10000.0)
-        ax1.pcolormesh(t_stft, freqs[:max_bin], db[:max_bin], shading="auto", cmap="magma", vmin=-75, vmax=-10)
-        ax1.set_yscale("symlog", linthresh=120)
-        ax1.set_ylabel("Freq (Hz)", color="#d8e0e8", fontsize=8)
-        ax1.set_title("Audio Spectrogram (20Hz - 10kHz)", color="#e8eef4", fontsize=9)
-    else:
-        spec_mat = np.array([f["spectrum64"] for f in audio_frames], dtype=np.float32).T
-        ax1.imshow(spec_mat, aspect="auto", origin="lower", cmap="magma", extent=[0, times[-1], 0, 64])
-        ax1.set_ylabel("Log Band", color="#d8e0e8", fontsize=8)
-        ax1.set_title("Audio Spectrum Telemetry", color="#e8eef4", fontsize=9)
+            y, sr = _read_wav_mono(wav_path)
+            freqs, t_stft, zxx = stft(y, fs=sr, nperseg=1024, noverlap=512)
+            db = 20.0 * np.log10(np.abs(zxx) + 1e-6)
+            max_bin = np.searchsorted(freqs, 10000.0)
+            ax1.pcolormesh(t_stft, freqs[:max_bin], db[:max_bin], shading="auto", cmap="magma", vmin=-75, vmax=-10)
+            ax1.set_yscale("symlog", linthresh=120)
+            ax1.set_ylabel("Freq (Hz)", color="#d8e0e8", fontsize=8)
+            ax1.set_title("Audio Spectrogram (20Hz - 10kHz)", color="#e8eef4", fontsize=9)
+        else:
+            spec_mat = np.array([f["spectrum64"] for f in audio_frames], dtype=np.float32).T
+            ax1.imshow(spec_mat, aspect="auto", origin="lower", cmap="magma", extent=[0, times[-1], 0, 64])
+            ax1.set_ylabel("Log Band", color="#d8e0e8", fontsize=8)
+            ax1.set_title("Audio Spectrum Telemetry", color="#e8eef4", fontsize=9)
 
-    onset = np.array([f["onset"] for f in audio_frames], dtype=np.float32)
-    kick = np.array([f["kick_env"] for f in audio_frames], dtype=np.float32)
-    vm = visual_motion[: len(times)].copy()
-    if np.max(vm) > 1e-6:
-        vm = vm / np.max(vm)
+        onset = np.array([f["onset"] for f in audio_frames], dtype=np.float32)
+        kick = np.array([f["kick_env"] for f in audio_frames], dtype=np.float32)
+        vm = visual_motion[: len(times)].copy()
+        if np.max(vm) > 1e-6:
+            vm = vm / np.max(vm)
 
-    ax2.plot(times, kick, color="#38bdf8", linewidth=1.2, alpha=0.85, label="Kick/Sub Env")
-    ax2.plot(times, onset, color="#f59e0b", linewidth=1.0, alpha=0.75, label="Audio Onset Flux")
-    ax2.plot(times, vm, color="#34d399", linewidth=1.4, alpha=0.95, label="Visual Motion (norm)")
-    ax2.set_xlabel("Time (s)", color="#d8e0e8", fontsize=8)
-    ax2.set_ylabel("Norm Amp", color="#d8e0e8", fontsize=8)
-    ax2.set_title(f"Audio-Visual Coupling (best r={best_r:.3f} on {best_band or 'none'})", color="#e8eef4", fontsize=9)
-    ax2.legend(loc="upper right", fontsize=7, facecolor="#161b22", edgecolor="#30363d", labelcolor="#e6edf3")
+        ax2.plot(times, kick, color="#38bdf8", linewidth=1.2, alpha=0.85, label="Kick/Sub Env")
+        ax2.plot(times, onset, color="#f59e0b", linewidth=1.0, alpha=0.75, label="Audio Onset Flux")
+        ax2.plot(times, vm, color="#34d399", linewidth=1.4, alpha=0.95, label="Visual Motion (norm)")
+        ax2.set_xlabel("Time (s)", color="#d8e0e8", fontsize=8)
+        ax2.set_ylabel("Norm Amp", color="#d8e0e8", fontsize=8)
+        ax2.set_title(f"Audio-Visual Coupling (best r={best_r:.3f} on {best_band or 'none'})", color="#e8eef4", fontsize=9)
+        ax2.legend(loc="upper right", fontsize=7, facecolor="#161b22", edgecolor="#30363d", labelcolor="#e6edf3")
 
-    plt.tight_layout()
-    fig.savefig(out_path, dpi=100, facecolor=fig.get_facecolor())
-    plt.close(fig)
+        plt.tight_layout()
+        fig.savefig(out_path, dpi=100, facecolor=fig.get_facecolor())
+    finally:
+        plt.close(fig)
 
 
 def evaluate_artifact_locally(
@@ -373,10 +431,8 @@ def evaluate_artifact_locally(
 ) -> SandboxResult:
     """Full Phase 1 sandbox execution: AST gate + Node DSP + ModernGL ping-pong + counterfactuals + diagnostics."""
     t0 = time.perf_counter()
-    work_dir = Path(out_dir) if out_dir else Path(tempfile.mkdtemp(prefix="phasenraum_"))
-    work_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Static AST & allowlist gate
+    # 1. Static AST & allowlist gate BEFORE allocating temp directories
     ast_res = check_ast_gate(artifact)
     if not ast_res.passed:
         return SandboxResult(
@@ -386,6 +442,14 @@ def evaluate_artifact_locally(
             ast_gate=ast_res,
             diagnostics_text="AST_GATE_FAIL: " + "; ".join(ast_res.reasons),
         )
+
+    created_tmp = out_dir is None
+    work_dir = Path(out_dir) if out_dir else Path(tempfile.mkdtemp(prefix="phasenraum_"))
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    def _cleanup_on_error() -> None:
+        if created_tmp:
+            shutil.rmtree(work_dir, ignore_errors=True)
 
     param_map = {p.name: float(p.default) for p in artifact.params}
     param_defaults = [float(p.default) for p in artifact.params]
@@ -405,6 +469,7 @@ def evaluate_artifact_locally(
             }
         )
         if not audio_res.get("ok"):
+            _cleanup_on_error()
             return SandboxResult(
                 ok=False,
                 error=f"Audio DSP runtime error: {audio_res.get('error')}",
@@ -416,9 +481,10 @@ def evaluate_artifact_locally(
         dsp_telemetry = evaluate_techno_dsp(wav_path, target_bpm=artifact.meta.bpm)
     else:
         if not external_wav_path or not Path(external_wav_path).exists():
+            _cleanup_on_error()
             return SandboxResult(
                 ok=False,
-                error="audio_to_visual mode requires an existing external_wav_path",
+                error="audio_to_visual mode requires a valid external_wav_path",
                 elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 2),
                 ast_gate=ast_res,
             )
@@ -432,6 +498,7 @@ def evaluate_artifact_locally(
             }
         )
         if not audio_res.get("ok"):
+            _cleanup_on_error()
             return SandboxResult(
                 ok=False,
                 error=f"External WAV analysis failed: {audio_res.get('error')}",
@@ -440,7 +507,7 @@ def evaluate_artifact_locally(
             )
         audio_frames = audio_res["frames"]
 
-    # 3. GPU headless rendering + counterfactuals + parameter perturbations
+    # 3. GPU headless rendering + mean-centered counterfactuals + parameter perturbations
     own_renderer = renderer is None
     gl = renderer or HeadlessShaderRenderer(width=render_size, height=render_size)
     try:
@@ -455,7 +522,7 @@ def evaluate_artifact_locally(
             artifact.visual_shader, audio_frames, param_defaults, capture_indices=key_set
         )
 
-        # Counterfactual pass 1: silent audio (subsampled 45 frames for speed)
+        # Counterfactual pass 1: silent audio (mean-centered frames block uniform tint hacks)
         sub_idx = list(range(0, n_frames, 4))
         sub_orig_frames = [audio_frames[i] for i in sub_idx]
         cf_cap = {len(sub_orig_frames) // 3, len(sub_orig_frames) // 2, (2 * len(sub_orig_frames)) // 3}
@@ -467,10 +534,9 @@ def evaluate_artifact_locally(
             float(
                 np.mean(
                     np.abs(
-                        orig_sub["captured"][ci].astype(np.float32)
-                        - silent_sub["captured"][ci].astype(np.float32)
+                        _mean_center_rgb(orig_sub["captured"][ci].astype(np.float32) / 255.0)
+                        - _mean_center_rgb(silent_sub["captured"][ci].astype(np.float32) / 255.0)
                     )
-                    / 255.0
                 )
             )
             for ci in cf_cap
@@ -478,6 +544,7 @@ def evaluate_artifact_locally(
         silent_l1_diff = float(np.mean(silent_diffs))
 
         # Counterfactual pass 2: swapped contrasting audio (or synthetic tempo-matched breakdown)
+        swapped_frames: list[dict[str, Any]]
         if alt_wav_path and Path(alt_wav_path).exists():
             alt_res = run_audio_worker(
                 {
@@ -487,7 +554,11 @@ def evaluate_artifact_locally(
                     "duration_sec": artifact.meta.duration_sec,
                 }
             )
-            swapped_frames = [alt_res["frames"][min(i, len(alt_res["frames"]) - 1)] for i in sub_idx] if alt_res.get("ok") else make_breakdown_swapped_frames(sub_orig_frames)
+            swapped_frames = (
+                [alt_res["frames"][min(i, len(alt_res["frames"]) - 1)] for i in sub_idx]
+                if alt_res.get("ok")
+                else make_breakdown_swapped_frames(sub_orig_frames)
+            )
         else:
             swapped_frames = make_breakdown_swapped_frames(sub_orig_frames)
 
@@ -496,17 +567,16 @@ def evaluate_artifact_locally(
             float(
                 np.mean(
                     np.abs(
-                        orig_sub["captured"][ci].astype(np.float32)
-                        - swap_sub["captured"][ci].astype(np.float32)
+                        _mean_center_rgb(orig_sub["captured"][ci].astype(np.float32) / 255.0)
+                        - _mean_center_rgb(swap_sub["captured"][ci].astype(np.float32) / 255.0)
                     )
-                    / 255.0
                 )
             )
             for ci in cf_cap
         ]
         swapped_audio_l1_diff = float(np.mean(swap_diffs))
 
-        # Parameter perturbation passes (reuse orig_sub center frame to save one full GPU pass)
+        # Parameter perturbation passes across shader-wired parameters (up to 3 visual params)
         param_l1_diffs: list[float] = []
         perturbed_paths: list[str] = []
         pert_idx = len(sub_orig_frames) // 2
@@ -514,10 +584,17 @@ def evaluate_artifact_locally(
         if pert_idx in orig_sub["captured"]:
             base_img = orig_sub["captured"][pert_idx].astype(np.float32) / 255.0
         else:
-            base_pert = gl.render_sequence(artifact.visual_shader, sub_orig_frames, param_defaults, capture_indices=pert_cap)
+            base_pert = gl.render_sequence(
+                artifact.visual_shader, sub_orig_frames, param_defaults, capture_indices=pert_cap
+            )
             base_img = base_pert["captured"][pert_idx].astype(np.float32) / 255.0
 
-        for p_idx in range(min(2, len(artifact.params))):
+        shader_param_indices = [
+            i for i in range(len(artifact.params)) if re.search(rf"\buP{i}\b", artifact.visual_shader)
+        ]
+        test_indices = shader_param_indices[:3] if shader_param_indices else list(range(min(2, len(artifact.params))))
+
+        for p_idx in test_indices:
             pspec = artifact.params[p_idx]
             span = pspec.max - pspec.min
             shifted = pspec.default + 0.42 * span
@@ -527,7 +604,7 @@ def evaluate_artifact_locally(
             mod_vals = list(param_defaults)
             mod_vals[p_idx] = shifted
             pert_res = gl.render_sequence(artifact.visual_shader, sub_orig_frames, mod_vals, capture_indices=pert_cap)
-            pert_img_u8 = pert_res["captured"][len(sub_orig_frames) // 2]
+            pert_img_u8 = pert_res["captured"][pert_idx]
             diff = float(np.mean(np.abs((pert_img_u8.astype(np.float32) / 255.0) - base_img)))
             param_l1_diffs.append(diff)
             p_path = work_dir / f"perturbed_p{p_idx}.png"
@@ -535,6 +612,7 @@ def evaluate_artifact_locally(
             perturbed_paths.append(str(p_path))
 
     except Exception as exc:  # noqa: BLE001
+        _cleanup_on_error()
         return SandboxResult(
             ok=False,
             error=f"GLSL shader compile/render error: {exc}",
