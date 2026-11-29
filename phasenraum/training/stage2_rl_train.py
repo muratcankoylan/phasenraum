@@ -139,6 +139,7 @@ def main() -> None:
     parser.add_argument("--lora-rank", type=int, default=32)
     parser.add_argument("--groups-per-batch", type=int, default=16)
     parser.add_argument("--group-size", type=int, default=8)
+    parser.add_argument("--sampling-steps-ahead", type=int, default=1)
     parser.add_argument("--steps", type=int, default=250)
     parser.add_argument("--eval-every", type=int, default=20)
     parser.add_argument("--save-every", type=int, default=20)
@@ -205,7 +206,7 @@ def main() -> None:
         rollout_error_tolerance=None,  # Resolves to Inkling default: MinViableGroup
         async_config=AsyncConfig(
             groups_per_batch=args.groups_per_batch,
-            sampling_steps_ahead=2,
+            sampling_steps_ahead=args.sampling_steps_ahead,
             loss_fn="stable_reinforce",
             inflight_weight_updates=True,
         ),
