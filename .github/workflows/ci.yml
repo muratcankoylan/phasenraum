@@ -24,7 +24,7 @@ jobs:
       - name: Run unit tests (non-GPU)
         run: |
           if [ -d tests ] && ls tests/test_*.py 1>/dev/null 2>&1; then
-            uv run pytest -v -k "not passes_full_sandbox and not adversarial_hack_caught"
+            uv run pytest -v -m "not gpu"
           else
             echo "Bootstrap commit: no test modules present yet."
           fi
