@@ -118,11 +118,14 @@ class SynaesthesiaEnv(Env):
                     if self.task.alt_audio_wav_path
                     else None
                 )
-                payload = await self.modal_sandbox_cls().evaluate_artifact.remote.aio(
-                    artifact.model_dump(),
-                    external_wav_b64=ext_b64,
-                    alt_wav_b64=alt_b64,
-                    return_media=True,
+                payload = await asyncio.wait_for(
+                    self.modal_sandbox_cls().evaluate_artifact.remote.aio(
+                        artifact.model_dump(),
+                        external_wav_b64=ext_b64,
+                        alt_wav_b64=alt_b64,
+                        return_media=True,
+                    ),
+                    timeout=120.0,
                 )
             except Exception as exc:
                 raise SandboxInfraError(f"Modal sandbox call failed: {exc}") from exc
@@ -203,12 +206,15 @@ class SynaesthesiaEnv(Env):
                     dual_embs = None
                 neg_embs = [v for k, v in self.style_centroids.items() if k not in self.task.style_ids]
 
-                dino_res = await scorer.score_contrastive_style.remote.aio(
-                    keyframe_images_b64=media["keyframes_b64"],
-                    target_embedding=tgt_emb,
-                    negative_centroids=neg_embs,
-                    perturbed_images_b64=media.get("perturbed_b64") or None,
-                    dual_target_embeddings=dual_embs,
+                dino_res = await asyncio.wait_for(
+                    scorer.score_contrastive_style.remote.aio(
+                        keyframe_images_b64=media["keyframes_b64"],
+                        target_embedding=tgt_emb,
+                        negative_centroids=neg_embs,
+                        perturbed_images_b64=media.get("perturbed_b64") or None,
+                        dual_target_embeddings=dual_embs,
+                    ),
+                    timeout=90.0,
                 )
                 out["style_contrast"] = dino_res["r_style_contrast"]
                 out["style_margin"] = dino_res.get("margin", 0.0)
@@ -217,13 +223,16 @@ class SynaesthesiaEnv(Env):
                 out["scored_style"] = True
 
                 if self.task.mode != "audio_to_visual" and media.get("wav_b64"):
-                    clap_res = await scorer.score_audio_clap.remote.aio(
-                        wav_b64=media["wav_b64"],
-                        text_prompts=[
-                            f"club-ready {self.task.subgenre.replace('_', ' ')} Berlin techno electronic music loop",
-                            "harsh unpleasant static white noise distortion beep",
-                            "silent empty audio",
-                        ],
+                    clap_res = await asyncio.wait_for(
+                        scorer.score_audio_clap.remote.aio(
+                            wav_b64=media["wav_b64"],
+                            text_prompts=[
+                                f"club-ready {self.task.subgenre.replace('_', ' ')} Berlin techno electronic music loop",
+                                "harsh unpleasant static white noise distortion beep",
+                                "silent empty audio",
+                            ],
+                        ),
+                        timeout=90.0,
                     )
                     out["clap_score"] = clap_res["clap_score"]
             except Exception as exc:
@@ -253,13 +262,16 @@ class SynaesthesiaEnv(Env):
 
             if refs:
                 try:
-                    j_res = await self.pairwise_judge.score_against_references(
-                        style_png=style_png_arg,
-                        style_desc=style_desc,
-                        subgenre=self.task.subgenre,
-                        cand_vis_png=res.contact_sheet_png_path,
-                        ref_pairs=refs,
-                        cand_wav=res.wav_path if self.task.mode != "audio_to_visual" else None,
+                    j_res = await asyncio.wait_for(
+                        self.pairwise_judge.score_against_references(
+                            style_png=style_png_arg,
+                            style_desc=style_desc,
+                            subgenre=self.task.subgenre,
+                            cand_vis_png=res.contact_sheet_png_path,
+                            ref_pairs=refs,
+                            cand_wav=res.wav_path if self.task.mode != "audio_to_visual" else None,
+                        ),
+                        timeout=150.0,
                     )
                     out["vlm_vis_win"] = j_res["visual_win_rate"]
                     if self.task.mode != "audio_to_visual":

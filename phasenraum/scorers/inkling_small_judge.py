@@ -173,7 +173,10 @@ class InklingSmallPairwiseJudge:
             temperature=0.0,
             stop=self._renderer.get_stop_sequences(),
         )
-        out = await self._sampling_client.sample_async(prompt=model_input, num_samples=1, sampling_params=params)
+        out = await asyncio.wait_for(
+            self._sampling_client.sample_async(prompt=model_input, num_samples=1, sampling_params=params),
+            timeout=90.0,
+        )
         msg, _term = self._renderer.parse_response(out.sequences[0].tokens)
         return _parse_verdict(extract_assistant_text(msg))
 
