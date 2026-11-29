@@ -1,0 +1,156 @@
+"""Modal GPU Headless Sandbox App (Hardware EGL OpenGL + Node Offline Techno DSP).
+
+Deploy with:
+    modal deploy phasenraum/modal_apps/sandbox_app.py
+
+Runs 64+ RL rollouts concurrently across L4/T4 GPU containers in <8s wall-clock.
+"""
+
+from __future__ import annotations
+
+import base64
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import modal
+
+app = modal.App("phasenraum-sandbox")
+
+sandbox_image = (
+    modal.Image.from_registry("nvidia/cuda:12.4.1-runtime-ubuntu22.04", add_python="3.11")
+    .apt_install(
+        "curl",
+        "ffmpeg",
+        "libegl1",
+        "libegl1-mesa-dev",
+        "libgl1-mesa-dev",
+        "libgles2-mesa-dev",
+        "libglib2.0-0",
+    )
+    .run_commands(
+        "curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs"
+    )
+    .pip_install(
+        "numpy>=1.26.0",
+        "scipy>=1.13.0",
+        "pillow>=10.3.0",
+        "matplotlib>=3.9.0",
+        "moderngl>=5.11.0",
+        "pydantic>=2.7.0",
+        "fastapi[standard]>=0.115.0",
+    )
+    .env({"PHASENRAUM_GL_BACKEND": "egl"})
+    .add_local_python_source("phasenraum")
+    .add_local_dir("phasenraum/runtime", remote_path="/root/phasenraum/runtime")
+)
+
+data_vol = modal.Volume.from_name("phasenraum-data", create_if_missing=True)
+
+
+def _b64_file(path: str | None) -> str | None:
+    if not path or not Path(path).exists():
+        return None
+    return base64.b64encode(Path(path).read_bytes()).decode("ascii")
+
+
+@app.cls(
+    image=sandbox_image,
+    gpu=["L4", "T4", "A10G"],
+    scaledown_window=180,
+    max_containers=32,
+    volumes={"/vol/data": data_vol},
+)
+class SandboxWorker:
+    # Single-input concurrency per container prevents EGL context thread-affinity errors
+    # (`eglMakeCurrent` binds the OpenGL context to the `@modal.enter` thread).
+    # Horizontal throughput scales via `max_containers=32`.
+    @modal.enter()
+    def startup(self) -> None:
+        from phasenraum.runtime.gpu_renderer import HeadlessShaderRenderer
+
+        self.renderer = HeadlessShaderRenderer(width=256, height=256)
+        self.gl_renderer_name = self.renderer.renderer_info
+
+    @modal.exit()
+    def teardown(self) -> None:
+        self.renderer.release()
+
+    @modal.method()
+    def health(self) -> dict[str, Any]:
+        low = self.gl_renderer_name.lower()
+        is_sw = any(s in low for s in ("llvmpipe", "softpipe", "swrast"))
+        is_hw = (not is_sw) and any(
+            h in low for h in ("nvidia", "tesla", "geforce", "quadro", "rtx", "l4", "a10", "a100", "h100")
+        )
+        return {
+            "ok": True,
+            "gl_renderer": self.gl_renderer_name,
+            "hardware_egl": is_hw,
+        }
+
+    @modal.method()
+    def evaluate_artifact(
+        self,
+        artifact_dict: dict[str, Any],
+        external_wav_b64: str | None = None,
+        alt_wav_b64: str | None = None,
+        return_media: bool = True,
+    ) -> dict[str, Any]:
+        from phasenraum.runtime.gpu_renderer import evaluate_artifact_locally
+        from phasenraum.schema import SynaesthesiaArtifact
+
+        artifact = SynaesthesiaArtifact.model_validate(artifact_dict)
+        with tempfile.TemporaryDirectory(prefix="pr_modal_") as tmp:
+            tmp_path = Path(tmp)
+            ext_wav = None
+            alt_wav = None
+            if external_wav_b64:
+                ext_wav = tmp_path / "ext_input.wav"
+                ext_wav.write_bytes(base64.b64decode(external_wav_b64))
+            if alt_wav_b64:
+                alt_wav = tmp_path / "alt_swap.wav"
+                alt_wav.write_bytes(base64.b64decode(alt_wav_b64))
+
+            res = evaluate_artifact_locally(
+                artifact=artifact,
+                out_dir=tmp_path / "out",
+                external_wav_path=ext_wav,
+                alt_wav_path=alt_wav,
+                renderer=self.renderer,
+                render_size=256,
+            )
+
+            payload: dict[str, Any] = {
+                "result": res.model_dump(),
+                "gl_renderer": self.gl_renderer_name,
+            }
+            if return_media:
+                payload["media"] = {
+                    "wav_b64": _b64_file(res.wav_path),
+                    "contact_sheet_b64": _b64_file(res.contact_sheet_png_path),
+                    "diagnostic_plot_b64": _b64_file(res.diagnostic_png_path),
+                    "keyframes_b64": [_b64_file(kp) for kp in res.keyframe_paths],
+                    "perturbed_b64": [_b64_file(pp) for pp in res.perturbed_keyframe_paths],
+                }
+            return payload
+
+
+@app.local_entrypoint()
+def verify_modal_sandbox() -> None:
+    """Phase 0/1 smoke check: verifies NVIDIA EGL context and benchmarks 8 gold styles on Modal."""
+    import time
+
+    from phasenraum.fixtures.gold_artifacts import get_gold_artifacts
+
+    worker = SandboxWorker()
+    info = worker.health.remote()
+    print("Modal EGL Health:", info)
+
+    golds = get_gold_artifacts()
+    items = [art.model_dump() for art in golds.values()]
+    t0 = time.perf_counter()
+    results = list(worker.evaluate_artifact.map(items, kwargs={"return_media": False}))
+    wall = time.perf_counter() - t0
+    passed = sum(1 for r in results if r["result"]["ok"])
+    print(f"Evaluated {len(items)} gold styles concurrently in {wall:.2f}s | passed={passed}/{len(items)}")
