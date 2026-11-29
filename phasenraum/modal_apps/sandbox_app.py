@@ -57,6 +57,7 @@ def _b64_file(path: str | None) -> str | None:
 @app.cls(
     image=sandbox_image,
     gpu=["L4", "T4", "A10G"],
+    cpu=2.0,
     scaledown_window=180,
     max_containers=32,
     volumes={"/vol/data": data_vol},

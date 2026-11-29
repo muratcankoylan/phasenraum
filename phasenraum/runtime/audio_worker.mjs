@@ -328,7 +328,7 @@ function runSynthPayload(req) {
     })();
   `;
 
-  const vmOut = vm.runInContext(singlePassSrc, context, { timeout: 3500 });
+  const vmOut = vm.runInContext(singlePassSrc, context, { timeout: 8000 });
   const nanCount = Number(vmOut.nanCount);
   if (nanCount > 0) {
     throw new Error(`Audio DSP produced ${nanCount} NaN/Inf samples`);

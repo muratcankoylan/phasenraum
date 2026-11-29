@@ -10,7 +10,6 @@ import numpy as np
 import pytest
 
 from phasenraum.fixtures.gold_artifacts import get_gold_artifacts
-from phasenraum.modal_apps.scorer_app import _validate_unit_vec
 from phasenraum.runtime.ingest_free_techno import (
     _assert_public_https_url,
     _escape_lucene_query,
@@ -110,6 +109,9 @@ def test_lucene_query_escaping():
 
 
 def test_scorer_validate_unit_vec_guards_nans_and_dims():
+    pytest.importorskip("modal")
+    from phasenraum.modal_apps.scorer_app import _validate_unit_vec
+
     v = _validate_unit_vec([3.0, 4.0], 2, "test")
     assert np.isclose(np.linalg.norm(v), 1.0)
     with pytest.raises(ValueError):
