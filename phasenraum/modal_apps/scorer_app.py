@@ -30,7 +30,7 @@ scorer_image = (
     .apt_install("libsndfile1", "ffmpeg")
     .pip_install(
         "torch>=2.5.0",
-        "torchvision>=2.0.0",
+        "torchvision>=0.20.0",
         "timm>=1.0.19",
         "transformers>=4.51.0",
         "pillow>=10.3.0",
