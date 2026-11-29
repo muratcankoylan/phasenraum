@@ -1,7 +1,7 @@
 """Native Audio + Vision Pairwise Judge using thinkingmachines/Inkling-Small on Tinker.
 
 Inkling-Small (276B / 12B active, Hybrid + Audio + Vision) directly listens to raw WAV
-audio (client-side DMel encoded via tml-renderers) while viewing the target style PNG
+audio (client-side DMel encoded via tml-renderers) while viewing the target style PNG(s)
 and rendered visual contact sheets. Every pairwise comparison is run concurrently in both
 A/B and B/A order to eliminate position bias.
 """
@@ -21,8 +21,11 @@ JUDGE_EFFORT = 0.2  # Low effort: fast, deterministic relative preference verdic
 
 
 def _parse_verdict(text: str) -> tuple[str, str]:
-    """Parse JSON verdict {"visual_winner": "A"|"B"|"TIE", "audio_winner": "A"|"B"|"TIE"}."""
-    # Prefer the last JSON object if reasoning text precedes it
+    """Parse JSON verdict {"visual_winner": "A"|"B"|"TIE", "audio_winner": "A"|"B"|"TIE"}.
+
+    Explicitly requires at least one verdict key (`visual_winner` or `audio_winner`) so
+    unrelated trailing JSON objects do not shadow the actual verdict.
+    """
     matches = list(re.finditer(r"\{[^{}]*\}", text))
     candidates = [m.group(0) for m in reversed(matches)]
     if not candidates:
@@ -30,17 +33,22 @@ def _parse_verdict(text: str) -> tuple[str, str]:
         if m:
             candidates.append(m.group(0))
 
+    valid = ("A", "B", "TIE")
     for raw in candidates:
         try:
             data = json.loads(raw)
             if not isinstance(data, dict):
                 continue
-            vis = str(data.get("visual_winner", "TIE")).strip().upper()
-            aud = str(data.get("audio_winner", "TIE")).strip().upper()
-            if vis in ("A", "B", "TIE") or aud in ("A", "B", "TIE"):
+            has_vis = "visual_winner" in data
+            has_aud = "audio_winner" in data
+            if not (has_vis or has_aud):
+                continue
+            vis_raw = str(data.get("visual_winner", "")).strip().upper() if has_vis else None
+            aud_raw = str(data.get("audio_winner", "")).strip().upper() if has_aud else None
+            if (vis_raw in valid) or (aud_raw in valid):
                 return (
-                    vis if vis in ("A", "B", "TIE") else "TIE",
-                    aud if aud in ("A", "B", "TIE") else "TIE",
+                    vis_raw if vis_raw in valid else "TIE",
+                    aud_raw if aud_raw in valid else "TIE",
                 )
         except Exception:  # noqa: BLE001
             continue
@@ -83,7 +91,7 @@ class InklingSmallPairwiseJudge:
 
     async def _compare_once(
         self,
-        style_png: str | Path,
+        style_pngs: list[str | Path],
         style_desc: str,
         subgenre: str,
         vis_a_png: str | Path,
@@ -95,20 +103,33 @@ class InklingSmallPairwiseJudge:
         import tinker
 
         has_audio = wav_a is not None and wav_b is not None
+        is_blend = len(style_pngs) == 2
+        if is_blend:
+            img_legend = (
+                "Images 1 and 2 are the TWO TARGET STYLE references that must be fused.\n"
+                "Image 3 is Candidate A's rendered 2x2 visual contact sheet.\n"
+                "Image 4 is Candidate B's rendered 2x2 visual contact sheet.\n"
+            )
+            style_goal = "cohesive fusion of BOTH Target Styles"
+        else:
+            img_legend = (
+                "Image 1 is the TARGET STYLE reference.\n"
+                "Image 2 is Candidate A's rendered 2x2 visual contact sheet.\n"
+                "Image 3 is Candidate B's rendered 2x2 visual contact sheet.\n"
+            )
+            style_goal = "fidelity to the Target Style"
+
         prompt_text = (
             "You are an expert Berlin underground techno sound designer and generative visual art director.\n"
             f"Target visual style: {style_desc}\n"
             f"Target techno subgenre: {subgenre}\n"
-            "Image 1 is the TARGET STYLE reference.\n"
-            "Image 2 is Candidate A's rendered 2x2 visual contact sheet.\n"
-            "Image 3 is Candidate B's rendered 2x2 visual contact sheet.\n"
+            f"{img_legend}"
         )
-        content: list[dict[str, Any]] = [
-            {"type": "text", "text": prompt_text},
-            make_image_part(style_png),
-            make_image_part(vis_a_png),
-            make_image_part(vis_b_png),
-        ]
+        content: list[dict[str, Any]] = [{"type": "text", "text": prompt_text}]
+        for sp in style_pngs:
+            content.append(make_image_part(sp))
+        content.append(make_image_part(vis_a_png))
+        content.append(make_image_part(vis_b_png))
 
         if has_audio:
             content.append(
@@ -118,9 +139,9 @@ class InklingSmallPairwiseJudge:
                         "Audio 1 is Candidate A's 6-second synthesized techno loop. "
                         "Audio 2 is Candidate B's 6-second synthesized techno loop. "
                         "Evaluate BOTH: (1) which visual contact sheet shows stronger dark architectural "
-                        "shadow contrast, composition, negative space, surface texture, and fidelity to "
-                        "the Target Style (reject generic rainbow neon), and (2) which techno audio sounds "
-                        "more club-grade, cohesive, hypnotic, non-harsh, and matched to the visual mood."
+                        f"shadow contrast, composition, negative space, surface texture, and {style_goal} "
+                        "(reject generic rainbow neon), and (2) which techno audio sounds more "
+                        "club-grade, cohesive, hypnotic, non-harsh, and matched to the visual mood."
                     ),
                 }
             )
@@ -138,8 +159,8 @@ class InklingSmallPairwiseJudge:
                     "type": "text",
                     "text": (
                         "Evaluate which visual contact sheet shows stronger dark architectural shadow "
-                        "contrast, composition, negative space, surface texture, and material fidelity to "
-                        "the Target Style (reject generic rainbow neon). "
+                        f"contrast, composition, negative space, surface texture, and {style_goal} "
+                        "(reject generic rainbow neon). "
                         'Respond ONLY with JSON: {"visual_winner": "A"|"B"|"TIE", "audio_winner": "TIE"}'
                     ),
                 }
@@ -158,7 +179,7 @@ class InklingSmallPairwiseJudge:
 
     async def score_against_references(
         self,
-        style_png: str | Path,
+        style_png: str | Path | list[str | Path],
         style_desc: str,
         subgenre: str,
         cand_vis_png: str | Path,
@@ -166,6 +187,7 @@ class InklingSmallPairwiseJudge:
         cand_wav: str | Path | None = None,
     ) -> dict[str, float]:
         """Run position-debiased (AB + BA concurrently) pairwise comparisons against reference pool entries."""
+        style_pngs = [style_png] if isinstance(style_png, (str, Path)) else list(style_png)
         if not ref_pairs:
             return {
                 "visual_win_rate": 0.5,
@@ -177,7 +199,7 @@ class InklingSmallPairwiseJudge:
             use_audio = cand_wav is not None and ref_wav is not None
             (v_ab, a_ab), (v_ba, a_ba) = await asyncio.gather(
                 self._compare_once(
-                    style_png,
+                    style_pngs,
                     style_desc,
                     subgenre,
                     cand_vis_png,
@@ -186,7 +208,7 @@ class InklingSmallPairwiseJudge:
                     ref_wav if use_audio else None,
                 ),
                 self._compare_once(
-                    style_png,
+                    style_pngs,
                     style_desc,
                     subgenre,
                     ref_vis,

@@ -3,12 +3,24 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import random
 from pathlib import Path
 from typing import Any
 
 from phasenraum.tracking import DEFAULT_TRACKIO_PROJECT, TrackioRun, load_project_env
+
+
+def prepare_sft_messages_with_turn1_mask(row: dict[str, Any]) -> list[dict[str, Any]]:
+    """Mask failed Turn 1 assistant outputs (`trainable=False`) so SFT only trains on verified code."""
+    msgs = copy.deepcopy(row["messages"])
+    turn1_ok = bool(row.get("turn1_ok", True))
+    assistant_indices = [i for i, m in enumerate(msgs) if m.get("role") == "assistant"]
+    for pos, msg_idx in enumerate(assistant_indices):
+        is_first_of_multi = len(assistant_indices) >= 2 and pos == 0
+        msgs[msg_idx]["trainable"] = turn1_ok if is_first_of_multi else True
+    return msgs
 
 
 def run_sft(
@@ -32,7 +44,8 @@ def run_sft(
     import tinker
     from tinker_cookbook import hyperparam_utils, model_info
     from tinker_cookbook.renderers import get_renderer
-    from tinker_cookbook.supervised.common import datum_from_model_input_weights
+    from tinker_cookbook.renderers.base import TrainOnWhat
+    from tinker_cookbook.supervised.common import compute_mean_nll, datum_from_model_input_weights
     from tinker_cookbook.tokenizer_utils import get_tokenizer
 
     tokenizer = get_tokenizer(model_name)
@@ -46,14 +59,20 @@ def run_sft(
     service = tinker.ServiceClient()
     training_client = service.create_lora_training_client(base_model=model_name, rank=lora_rank)
 
-    # Render all multimodal supervised examples at the exact pinned effort used during RL and eval.
-    # Uses `datum_from_model_input_weights` which preserves ImageChunks (unlike `mi.to_ints()`).
+    # Render multimodal supervised examples at pinned effort using `TrainOnWhat.CUSTOMIZED`
+    # so failed Turn 1 outputs have weight=0 while verified Turn 2 repairs get full supervision.
+    # `datum_from_model_input_weights(..., reduction="mean")` preserves ImageChunks and balances sequence length.
     datums_all: list[Any] = []
     skipped = 0
     for row in rows:
         try:
-            model_input, weights = renderer.build_supervised_example(row["messages"], effort=pinned_effort)
-            datum = datum_from_model_input_weights(model_input, weights)
+            masked_msgs = prepare_sft_messages_with_turn1_mask(row)
+            model_input, weights = renderer.build_supervised_example(
+                masked_msgs,
+                train_on_what=TrainOnWhat.CUSTOMIZED,
+                effort=pinned_effort,
+            )
+            datum = datum_from_model_input_weights(model_input, weights, reduction="mean")
             datums_all.append(datum)
         except Exception as exc:  # noqa: BLE001
             skipped += 1
@@ -98,20 +117,33 @@ def run_sft(
 
                 step_idx = ep * steps_per_epoch + bi
                 raw_metrics = dict(getattr(fwd_bwd, "metrics", {}) or {})
-                log_payload = {
+                try:
+                    mean_nll = float(
+                        compute_mean_nll(
+                            [x["logprobs"] for x in fwd_bwd.loss_fn_outputs],
+                            [d.loss_fn_inputs["weights"] for d in batch],
+                        )
+                    )
+                except Exception:  # noqa: BLE001
+                    mean_nll = None
+
+                log_payload: dict[str, Any] = {
                     **raw_metrics,
                     "epoch": ep + (bi + 1) / steps_per_epoch,
                     "learning_rate": lr,
                 }
+                if mean_nll is not None:
+                    log_payload["train_mean_nll"] = mean_nll
+
                 tracker.log(log_payload, step=step_idx)
-                tracker.watchdog.check_sft(step=step_idx, metrics=raw_metrics)
+                tracker.watchdog.check_sft(step=step_idx, metrics=log_payload)
                 if step_idx % 5 == 0 or bi == steps_per_epoch - 1:
-                    print(f"[SFT ep={ep} step={step_idx}] loss_metrics={raw_metrics}")
+                    print(f"[SFT ep={ep} step={step_idx}] train_mean_nll={mean_nll} raw={raw_metrics}")
 
         # Save BOTH full training state (required by Stage 2 RL `load_checkpoint_path`)
         # and sampler weights (for fast inference/eval with `create_sampling_client_async`).
         state_uri = training_client.save_state(name=f"{save_name}-state", overwrite=True).result().path
-        sampler_uri = training_client.save_weights_for_sampler(name=save_name, overwrite=True).result().path
+        sampler_uri = training_client.save_weights_for_sampler(name=save_name).result().path
         tracker.alert(
             "SFT checkpoints saved",
             f"state={state_uri} | sampler={sampler_uri}",

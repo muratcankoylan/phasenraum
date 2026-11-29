@@ -6,8 +6,8 @@ references and Turn 1 contact sheets, then outputs verified 2-turn trajectories.
 
 Before saving for Inkling-2-Mini SFT, raw audio turns are mapped cleanly to the
 student's Vision+Text format (mel-spectrogram + coupling PNG + acoustic telemetry),
-persisting Turn 1 feedback images on disk and enforcing AST Jaccard diversity (<0.75)
-so the SFT dataset never collapses to templates.
+persisting Turn 1 feedback images on disk, preserving ThinkingParts on valid turns,
+validating strict task mode compliance, and enforcing AST Jaccard diversity (<0.75).
 """
 
 from __future__ import annotations
@@ -21,12 +21,31 @@ from pathlib import Path
 from typing import Any
 
 from phasenraum.env.dataset import PhasenraumRLDataset
+from phasenraum.env.synaesthesia_env import validate_artifact_matches_task
 from phasenraum.prompts import SYSTEM_PROMPT_ALLOWLIST, build_turn1_prompt, build_turn2_refinement_prompt
 from phasenraum.runtime.gpu_renderer import evaluate_artifact_locally
 from phasenraum.schema import SandboxResult, parse_artifact_from_text
 from phasenraum.scorers.ast_gate import shingle_jaccard
 from phasenraum.tinker_utils import extract_assistant_text, make_audio_part, make_image_part
 from phasenraum.tracking import DEFAULT_TRACKIO_PROJECT, TrackioRun, load_project_env
+
+
+def _serialize_assistant_message(msg: dict[str, Any]) -> dict[str, Any]:
+    """Preserve Inkling ThinkingPart + TextPart structure in JSONL-safe form for SFT."""
+    content = msg.get("content", "")
+    if isinstance(content, list):
+        clean_parts: list[dict[str, Any]] = []
+        for item in content:
+            if not isinstance(item, dict):
+                continue
+            ptype = item.get("type")
+            if ptype == "thinking" and "thinking" in item:
+                clean_parts.append({"type": "thinking", "thinking": str(item["thinking"])})
+            elif ptype == "text" and "text" in item:
+                clean_parts.append({"type": "text", "text": str(item["text"])})
+        if clean_parts:
+            return {"role": "assistant", "content": clean_parts}
+    return {"role": "assistant", "content": extract_assistant_text(msg)}
 
 
 async def _eval_artifact(
@@ -189,6 +208,11 @@ async def synthesize_teacher_dataset(
                             msg1, _ = renderer.parse_response(r1.sequences[0].tokens)
                             txt1 = extract_assistant_text(msg1)
                             art1, err1 = parse_artifact_from_text(txt1)
+                            if art1 is not None:
+                                mode_err1 = validate_artifact_matches_task(art1, task)
+                                if mode_err1 is not None:
+                                    art1 = None
+                                    err1 = mode_err1
 
                             res1 = (
                                 await _eval_artifact(art1, t1_dir, ext_wav, task.alt_audio_wav_path, modal_sandbox_cls)
@@ -211,7 +235,7 @@ async def synthesize_teacher_dataset(
                             if res1 and res1.wav_path and Path(res1.wav_path).exists():
                                 teacher_t2_parts.append(make_audio_part(res1.wav_path, fmt="wav"))
 
-                            teacher_msgs.append({"role": "assistant", "content": txt1})
+                            teacher_msgs.append(msg1)
                             teacher_msgs.append({"role": "user", "content": teacher_t2_parts})
                             p2 = renderer.build_generation_prompt(teacher_msgs, effort=teacher_effort)
                             r2 = await client.sample_async(
@@ -224,6 +248,8 @@ async def synthesize_teacher_dataset(
                             msg2, _ = renderer.parse_response(r2.sequences[0].tokens)
                             txt2 = extract_assistant_text(msg2)
                             art2, _ = parse_artifact_from_text(txt2)
+                            if art2 is not None and validate_artifact_matches_task(art2, task) is not None:
+                                art2 = None
 
                             res2 = (
                                 await _eval_artifact(art2, t2_dir, ext_wav, task.alt_audio_wav_path, modal_sandbox_cls)
@@ -255,10 +281,12 @@ async def synthesize_teacher_dataset(
                             shutil.rmtree(task_render_dir, ignore_errors=True)
                             continue
 
-                        # Keep Turn-1 feedback PNGs (referenced by student_t2_parts), remove Turn-2 temp WAV/keyframes
+                        # Keep Turn-1 feedback PNGs; remove Turn-2 temp files & only delete Turn-1 WAV if inside t1_dir
                         shutil.rmtree(t2_dir, ignore_errors=True)
-                        if res1 and res1.wav_path and Path(res1.wav_path).exists():
-                            Path(res1.wav_path).unlink(missing_ok=True)
+                        if res1 and res1.wav_path:
+                            wp = Path(res1.wav_path).resolve()
+                            if wp.exists() and t1_dir.exists() and wp.is_relative_to(t1_dir.resolve()):
+                                wp.unlink(missing_ok=True)
 
                         accepted_shingles.append(s_set)
                         stats["accepted"] += 1
@@ -272,9 +300,9 @@ async def synthesize_teacher_dataset(
                             "messages": [
                                 {"role": "system", "content": SYSTEM_PROMPT_ALLOWLIST},
                                 {"role": "user", "content": student_t1_content},
-                                {"role": "assistant", "content": txt1},
+                                _serialize_assistant_message(msg1),
                                 {"role": "user", "content": student_t2_parts},
-                                {"role": "assistant", "content": txt2},
+                                _serialize_assistant_message(msg2),
                             ],
                             "turn1_ok": bool(res1 and res1.ok),
                             "turn2_sync": t2_sync,

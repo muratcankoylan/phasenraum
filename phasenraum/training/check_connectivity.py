@@ -118,7 +118,7 @@ def check_trackio_and_hf() -> dict[str, Any]:
         project=DEFAULT_TRACKIO_PROJECT,
         name="phase0-connectivity-smoke",
         group="phase0_checks",
-        space_id=None,  # Local SQLite smoke check so Phase 0 does not create a Space unprompted
+        local_only=True,  # Local SQLite smoke check so Phase 0 does not create a Space unprompted
         config={"check": "phase0_connectivity"},
     ) as tracker:
         tracker.log({"connectivity_ok": 1.0}, step=0)

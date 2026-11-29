@@ -140,15 +140,15 @@ function sample(t, n, sr, P, S, H) {
             title="Infrared Bunker LiDAR (Holdout Ref)",
             mode="coupled_av",
             style_id="infrared_bunker_lidar",
-            subgenre="detroit_electro",
-            math_family="perspective_lidar_pointcloud_rangefinder",
+            subgenre="berlin_dub",
+            math_family="topographic_lidar_isoline_contour_field",
             bpm=132.0,
         ),
         params=[
-            ParamSpec(name="pScanRate", min=0.4, max=2.2, default=1.1, role="LiDAR sweep speed"),
-            ParamSpec(name="pDensity", min=24.0, max=64.0, default=42.0, role="Point cloud grid density"),
-            ParamSpec(name="pCrimson", min=0.2, max=0.95, default=0.65, role="Infrared return intensity"),
-            ParamSpec(name="pDepthFog", min=0.2, max=0.9, default=0.5, role="Subterranean distance falloff"),
+            ParamSpec(name="pScanRate", min=0.4, max=2.2, default=1.1, role="LiDAR elevation sweep speed"),
+            ParamSpec(name="pContours", min=8.0, max=22.0, default=14.0, role="Topographic isoline frequency"),
+            ParamSpec(name="pEmerald", min=0.25, max=0.95, default=0.68, role="Muted toxic-emerald isoline gain"),
+            ParamSpec(name="pDepthFog", min=0.2, max=0.9, default=0.5, role="Gunmetal bunker shadow falloff"),
         ],
         audio_dsp="""function init(sr, P, H) {
   return { rumb: H.makeDelay(0.25, sr), del: H.makeDelay(0.45, sr), flt: H.makeFilter(), hFlt: H.makeFilter(), ph: 0 };
@@ -163,9 +163,9 @@ function sample(t, n, sr, P, S, H) {
   const k = H.kick(bp, 148, 46, 0.21, 1.6);
   const sub = H.rumble(k, S.rumb, 118, 0.54) * H.sidechain(bp, 0.68);
   const stepHit = H.euclid(s16, 5, 16) ? Math.exp(-sPh * 14) : 0;
-  const f = H.scaleFreq(50, 0, (s16 + bar) % 5);
+  const f = H.scaleFreq(50, 2, (s16 + bar) % 5);
   S.ph += f / sr;
-  const ping = H.biquad(H.osc(S.ph, 2) * stepHit, S.flt, 680 + 540 * (P.pCrimson || 0.65) + 320 * Math.sin(t * 0.9), 2.3, 0);
+  const ping = H.biquad(H.osc(S.ph, 2) * stepHit, S.flt, 680 + 540 * (P.pEmerald || 0.68) + 320 * Math.sin(t * 0.9), 2.3, 0);
   const echo = H.dubDelay(ping, S.del, 0.34, 0.48, 1900);
   const hiss = H.biquad(H.hatNoise(n), S.hFlt, 6500, 1.1, 1);
   const hat = hiss * ((s16 % 4 === 2) ? 0.58 : 0.22) * Math.exp(-sPh * 11) + hiss * 0.055;
@@ -175,43 +175,47 @@ function sample(t, n, sr, P, S, H) {
 }""",
         visual_shader="""vec4 shade(vec2 uv, float t) {
   vec2 p = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
+  float r = length(p);
 
-  // Perspective bunker corridor coordinates mapped onto discrete LiDAR return lattice
-  float z = 0.24 / (max(abs(p.x), abs(p.y) * 1.12) + 0.055 + 0.03 * uKickEnv);
-  float wallX = atan(p.y, p.x) / PI;
-  float travel = t * uP0 * 1.15 + uBarPhase * 2.0 + uSub * 0.65;
-  vec2 cloudUv = vec2(wallX * 14.0, z * 1.6 - travel);
+  // Subterranean bunker elevation heightfield rendered as night-vision LiDAR isolines
+  vec2 drift = vec2(t * 0.14 * uP0, -t * 0.10 * uP0) + vec2(0.0, uSub * 0.18);
+  float elev = fbm(p * 3.1 + drift, 5) * 0.72 + fbm(p * 6.8 - drift * 0.6, 3) * 0.28;
+  elev += 0.22 * exp(-r * 2.1) * (0.4 + uKickEnv * 0.9);
 
-  vec2 cell = floor(cloudUv * (uP1 / 12.0));
-  vec2 fuv = fract(cloudUv * (uP1 / 12.0)) - 0.5;
+  // Sparse crisp topographic isoline contours + discrete LiDAR point-cloud hits
+  float contourPhase = elev * uP1;
+  float isoline = smoothstep(0.085, 0.015, abs(fract(contourPhase) - 0.5));
+  float majorIso = smoothstep(0.06, 0.01, abs(fract(contourPhase * 0.25) - 0.5));
+
+  vec2 gridUv = p * 34.0 + vec2(0.0, -t * uP0 * 2.2);
+  vec2 cell = floor(gridUv);
+  vec2 fuv = fract(gridUv) - 0.5;
   float jitter = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
-  vec2 dotPos = fuv - vec2(jitter - 0.5, fract(jitter * 17.3) - 0.5) * 0.42;
-  float pt = smoothstep(0.24 + 0.08 * uHigh, 0.04, length(dotPos));
+  float lidarPt = smoothstep(0.18 + 0.08 * uHigh, 0.04, length(fuv)) * step(0.48, jitter + 0.28 * isoline);
 
-  // Architectural bunker ribs + pulsed infrared rangefinder laser ring coupled to kick & onset
-  float rib = smoothstep(0.15, 0.0, abs(fract(z * 0.45 - travel * 0.35) - 0.5));
-  float sweepDist = fract(t * 0.45 * uP0 + uKickEnv * 0.55) * 4.8;
-  float laserBand = exp(-abs(z - sweepDist) * 2.2);
-  float atten = exp(-z * (0.24 + 0.32 * uP3));
+  // Radial LiDAR laser rangefinder pulse expanding with kick & onset
+  float sweepR = fract(t * 0.35 * uP0 + uKickEnv * 0.42) * 0.88;
+  float scanRing = exp(-abs(r - sweepR) * 18.0);
+  float vig = exp(-r * r * (1.2 + uP3 * 1.4));
 
-  vec3 col = vec3(0.010, 0.011, 0.014);
-  vec3 irRed = vec3(0.96, 0.12, 0.16);
-  vec3 coolAsh = vec3(0.66, 0.72, 0.78);
+  vec3 gunmetal = vec3(0.014, 0.019, 0.021) + vec3(0.045, 0.058, 0.064) * elev * vig;
+  vec3 toxicEmerald = vec3(0.18, 0.76, 0.52);
+  vec3 brightLidar = vec3(0.55, 0.95, 0.76);
 
-  // Sparse point returns + structural wireframe ribs + infrared laser pulse
-  float activeDot = pt * step(0.18, jitter + 0.35 * uHigh + 0.25 * uEnergy);
-  col += irRed * activeDot * atten * (0.28 + uP2 * 1.35 * (0.25 + 1.15 * uKickEnv + 0.9 * laserBand));
-  col += coolAsh * rib * atten * (0.12 + 0.75 * uLowMid + 0.55 * uSub) * (0.35 + 0.65 * pt);
-  col += vec3(1.0, 0.34, 0.28) * laserBand * atten * (0.15 + 0.95 * uOnset + 0.5 * uHighMid);
+  vec3 col = gunmetal;
+  col += toxicEmerald * isoline * vig * (0.20 + uP2 * 0.72 * (0.30 + 0.95 * uKickEnv + 0.75 * scanRing));
+  col += brightLidar * majorIso * vig * (0.14 + 0.65 * uLowMid + 0.55 * scanRing);
+  col += brightLidar * lidarPt * vig * (0.25 + 0.85 * uOnset + 0.45 * uHighMid);
+  col += vec3(0.28, 0.88, 0.62) * scanRing * vig * (0.12 + 0.55 * uOnset);
 
-  // Minimal reticle crosshair telemetry in center void
-  float crossH = smoothstep(0.005, 0.0, abs(p.y)) * smoothstep(0.16, 0.02, abs(p.x));
-  float crossV = smoothstep(0.005, 0.0, abs(p.x)) * smoothstep(0.16, 0.02, abs(p.y));
-  col += vec3(0.85, 0.20, 0.22) * (crossH + crossV) * (0.2 + 0.6 * uKickEnv);
+  // Night-vision optical reticle ticks in center void
+  float crossH = smoothstep(0.004, 0.0, abs(p.y)) * smoothstep(0.16, 0.02, abs(p.x));
+  float crossV = smoothstep(0.004, 0.0, abs(p.x)) * smoothstep(0.16, 0.02, abs(p.y));
+  col += vec3(0.32, 0.78, 0.58) * (crossH + crossV) * (0.18 + 0.48 * uKickEnv);
 
   vec3 prev = prevSample(uv).rgb;
   col = mix(col, max(col, prev * 0.68), 0.28);
-  col -= paperGrain(uv * 2.5 + vec2(0.0, t * 0.02)) * 0.02;
+  col -= paperGrain(uv * 2.5 + vec2(0.0, t * 0.02)) * 0.022;
   return vec4(clamp(col, 0.0, 1.0), 1.0);
 }""",
     )
@@ -389,6 +393,10 @@ def build_dataset(
             centroids[sid] = [round(float(x), 6) for x in mean_v.tolist()]
 
         (out_root / "style_centroids.json").write_text(json.dumps(centroids, indent=2), encoding="utf-8")
+        train_centroids = {k: v for k, v in centroids.items() if k in TRAIN_STYLE_IDS}
+        (out_root / "style_centroids_train.json").write_text(
+            json.dumps(train_centroids, indent=2), encoding="utf-8"
+        )
 
         # Audit pairwise separation between all 10 style centroids
         sids = list(centroids.keys())

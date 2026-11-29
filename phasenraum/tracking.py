@@ -93,13 +93,24 @@ def sanitize_metrics(metrics: dict[str, Any]) -> tuple[dict[str, float], list[st
     return clean, bad_keys
 
 
-class DiagnosticAlertWatchdog:
-    """Structured `trackio.alert()` watchdog for SFT and multi-turn RL failure modes."""
+def _pick_metric(clean: dict[str, float], preferred_keys: tuple[str, ...]) -> float | None:
+    for key in preferred_keys:
+        if key in clean:
+            return clean[key]
+    return None
 
-    def __init__(self, *, save_every: int = 20) -> None:
+
+class DiagnosticAlertWatchdog:
+    """Structured `run.alert()` watchdog for SFT and multi-turn RL failure modes."""
+
+    def __init__(self, *, save_every: int = 20, run: Any = None) -> None:
         self.save_every = save_every
+        self.run = run
         self._best_reward: float | None = None
         self._stale_steps = 0
+
+    def bind_run(self, run: Any) -> None:
+        self.run = run
 
     def fire(self, title: str, text: str, level: str = "warn") -> None:
         import trackio
@@ -109,7 +120,11 @@ class DiagnosticAlertWatchdog:
             "warn": trackio.AlertLevel.WARN,
             "error": trackio.AlertLevel.ERROR,
         }
-        trackio.alert(title=title, text=text, level=lvl_map.get(level.lower(), trackio.AlertLevel.WARN))
+        lvl = lvl_map.get(level.lower(), trackio.AlertLevel.WARN)
+        if self.run is not None:
+            self.run.alert(title=title, text=text, level=lvl)
+        else:
+            trackio.alert(title=title, text=text, level=lvl)
 
     def check_sft(self, step: int, metrics: dict[str, Any]) -> None:
         clean, bad_keys = sanitize_metrics(metrics)
@@ -121,7 +136,7 @@ class DiagnosticAlertWatchdog:
             )
             return
 
-        loss = clean.get("loss") or clean.get("train/loss") or clean.get("cross_entropy")
+        loss = _pick_metric(clean, ("train_mean_nll", "loss", "train/loss", "cross_entropy"))
         if loss is None:
             return
         if step >= 10 and loss > 8.0:
@@ -148,7 +163,12 @@ class DiagnosticAlertWatchdog:
             )
             return
 
-        gate = next((v for k, v in clean.items() if k == "gate" or k.endswith("/gate")), None)
+        # Skip pure evaluation event payloads (test/* or eval/*) so holdout evals don't trigger train alerts
+        has_train_keys = any(not (k.startswith("test/") or k.startswith("eval/")) for k in clean)
+        if not has_train_keys:
+            return
+
+        gate = _pick_metric(clean, ("env/all/gate", "gate"))
         if gate is not None and step_i >= 20 and gate < 0.25:
             self.fire(
                 "RL compile/DSP gate collapse",
@@ -156,10 +176,7 @@ class DiagnosticAlertWatchdog:
                 level="error",
             )
 
-        div_pen = next(
-            (v for k, v in clean.items() if "r_group_diversity" in k),
-            None,
-        )
+        div_pen = _pick_metric(clean, ("env/all/r_group_diversity", "r_group_diversity"))
         if div_pen is not None and div_pen < -0.09:
             self.fire(
                 "RL AST clone collapse warning",
@@ -167,7 +184,7 @@ class DiagnosticAlertWatchdog:
                 level="warn",
             )
 
-        malformed = next((v for k, v in clean.items() if k == "malformed" or k.endswith("/malformed")), None)
+        malformed = _pick_metric(clean, ("env/all/malformed", "malformed"))
         if malformed is not None and malformed > 0.20:
             self.fire(
                 "High ParseTermination.MALFORMED rate",
@@ -175,13 +192,9 @@ class DiagnosticAlertWatchdog:
                 level="warn",
             )
 
-        reward = next(
-            (
-                v
-                for k, v in clean.items()
-                if k in ("reward/mean", "env/all/reward/total", "train/reward", "reward")
-            ),
-            None,
+        reward = _pick_metric(
+            clean,
+            ("env/all/reward/total", "reward/mean", "train/reward", "reward"),
         )
         if reward is not None:
             if self._best_reward is None or reward > self._best_reward + 0.005:
@@ -198,7 +211,7 @@ class DiagnosticAlertWatchdog:
 
 
 class TrackioRun:
-    """Context manager for standalone scripts (effort sweep, teacher synth, SFT)."""
+    """Thread-safe context manager for standalone scripts (effort sweep, teacher synth, SFT, eval)."""
 
     def __init__(
         self,
@@ -209,6 +222,7 @@ class TrackioRun:
         config: dict[str, Any] | None = None,
         space_id: str | None = None,
         sync_hf: bool = False,
+        local_only: bool = False,
         enabled: bool = True,
     ) -> None:
         load_project_env()
@@ -216,7 +230,8 @@ class TrackioRun:
         self.name = name
         self.group = group
         self.config = config or {}
-        self.space_id = resolve_trackio_space_id(space_id, sync_hf=sync_hf)
+        self.local_only = local_only
+        self.space_id = None if local_only else resolve_trackio_space_id(space_id, sync_hf=sync_hf)
         self.enabled = enabled
         self.run: Any = None
         self.watchdog = DiagnosticAlertWatchdog()
@@ -226,20 +241,27 @@ class TrackioRun:
             return self
         import trackio
 
-        self.run = trackio.init(
-            project=self.project,
-            name=self.name,
-            group=self.group,
-            space_id=self.space_id,
-            config=self.config,
-            auto_log_gpu=False,
-        )
+        saved_env_space = None
+        if self.local_only and "TRACKIO_SPACE_ID" in os.environ:
+            saved_env_space = os.environ.pop("TRACKIO_SPACE_ID")
+        try:
+            self.run = trackio.init(
+                project=self.project,
+                name=self.name,
+                group=self.group,
+                space_id=self.space_id,
+                config=self.config,
+                auto_log_gpu=False,
+            )
+            self.watchdog.bind_run(self.run)
+        finally:
+            if saved_env_space is not None:
+                os.environ["TRACKIO_SPACE_ID"] = saved_env_space
         return self
 
     def log(self, metrics: dict[str, Any], *, step: int | None = None) -> None:
         if not self.enabled or self.run is None:
             return
-        import trackio
 
         clean, bad_keys = sanitize_metrics(metrics)
         if bad_keys:
@@ -249,7 +271,7 @@ class TrackioRun:
                 level="error",
             )
         if clean:
-            trackio.log(clean, step=step)
+            self.run.log(clean, step=step)
 
     def alert(self, title: str, text: str = "", level: str = "info") -> None:
         if not self.enabled or self.run is None:
@@ -259,7 +281,6 @@ class TrackioRun:
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
         if not self.enabled or self.run is None:
             return
-        import trackio
 
         if exc_type is not None:
             self.watchdog.fire(
@@ -267,8 +288,9 @@ class TrackioRun:
                 str(exc_val)[:500],
                 level="error",
             )
-        trackio.finish()
+        self.run.finish()
         self.run = None
+        self.watchdog.bind_run(None)
 
 
 def configure_tinker_trackio(
@@ -280,9 +302,9 @@ def configure_tinker_trackio(
 ) -> str | None:
     """Route `tinker_cookbook.utils.ml_log` exclusively to Trackio (never W&B).
 
-    Patches `ml_log.setup_logging`'s `TrackioLogger` so it honors `space_id`, `group`,
-    `auto_log_gpu=False`, returns the HF Space URL via `get_logger_url()`, and fires
-    automated `trackio.alert()` diagnostics on RL failures.
+    Patches `ml_log.setup_logging`'s `TrackioLogger` so it calls `self.run.log/alert/finish`
+    directly (safe across worker threads), honors `space_id`, `group`, `auto_log_gpu=False`,
+    returns the HF Space URL via `get_logger_url()`, and fires automated alerts on RL failures.
     """
     load_project_env()
     resolved_space = resolve_trackio_space_id(space_id, sync_hf=sync_hf)
@@ -304,7 +326,6 @@ def configure_tinker_trackio(
             trackio_name: str | None = None,
         ) -> None:
             self.space_id = resolved_space
-            self.watchdog = DiagnosticAlertWatchdog(save_every=save_every)
             self.run = trackio.init(
                 project=project or DEFAULT_TRACKIO_PROJECT,
                 name=trackio_name,
@@ -313,6 +334,7 @@ def configure_tinker_trackio(
                 config=ml_log.dump_config(config) if config else None,
                 auto_log_gpu=False,
             )
+            self.watchdog = DiagnosticAlertWatchdog(save_every=save_every, run=self.run)
 
         def log_hparams(self, config: Any) -> None:
             return None
@@ -322,7 +344,7 @@ def configure_tinker_trackio(
                 return
             clean, _ = sanitize_metrics(metrics)
             if clean:
-                trackio.log(clean, step=step)
+                self.run.log(clean, step=step)
             self.watchdog.check_rl(step=step, metrics=metrics)
 
         def get_logger_url(self) -> str | None:
@@ -332,8 +354,9 @@ def configure_tinker_trackio(
 
         def close(self) -> None:
             if self.run is not None:
-                trackio.finish()
+                self.run.finish()
                 self.run = None
+                self.watchdog.bind_run(None)
 
     ml_log.TrackioLogger = PhasenraumTrackioLogger  # type: ignore[misc]
     return resolved_space

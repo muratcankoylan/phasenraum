@@ -41,9 +41,13 @@ async def run_sweep(
     modal_sandbox_cls = None
     modal_scorer_cls = None
     style_centroids: dict[str, list[float]] = {}
-    centroids_path = data_root / "style_centroids.json"
+    centroids_train_path = data_root / "style_centroids_train.json"
+    centroids_path = centroids_train_path if centroids_train_path.exists() else (data_root / "style_centroids.json")
     if centroids_path.exists():
-        style_centroids = json.loads(centroids_path.read_text(encoding="utf-8"))
+        from phasenraum.styles import TRAIN_STYLE_IDS
+
+        raw_c = json.loads(centroids_path.read_text(encoding="utf-8"))
+        style_centroids = {k: v for k, v in raw_c.items() if k in TRAIN_STYLE_IDS}
 
     if use_modal:
         import modal
@@ -132,9 +136,17 @@ async def run_sweep(
                                     rec["ok_t2"] = 1
                                 rec["reward"] = float(step_res.reward)
                                 rec["r_style_contrast"] = float(step_res.metrics.get("r_style_contrast", 0.0))
-                                rec["r_aesthetic"] = float(step_res.metrics.get("r_aesthetic", 0.0))
+                                rec["r_aesthetic"] = (
+                                    float(step_res.metrics["r_aesthetic"])
+                                    if "r_aesthetic" in step_res.metrics
+                                    else None
+                                )
                                 rec["r_av_sync"] = float(step_res.metrics.get("r_av_sync", 0.0))
-                                rec["clap_score"] = float(step_res.metrics.get("clap_score", 0.0))
+                                rec["clap_score"] = (
+                                    float(step_res.metrics["clap_score"])
+                                    if "clap_score" in step_res.metrics
+                                    else None
+                                )
                                 break
                     finally:
                         env.cleanup()
@@ -143,6 +155,8 @@ async def run_sweep(
             results = await asyncio.gather(*(_eval_one(b.task) for b in builders))
             n = max(1, len(results))
             all_toks = [tok for r in results for tok in r["tokens"]]
+            aes_vals = [float(r["r_aesthetic"]) for r in results if r.get("r_aesthetic") is not None]
+            clap_vals = [float(r["clap_score"]) for r in results if r.get("clap_score") is not None]
             eff_metrics = {
                 "effort": eff,
                 "num_prompts": len(results),
@@ -151,9 +165,9 @@ async def run_sweep(
                 "malformed_rate": round(sum(r["malformed"] for r in results) / (2 * n), 4),
                 "mean_reward": round(sum(r["reward"] for r in results) / n, 4),
                 "mean_r_style_contrast": round(sum(r["r_style_contrast"] for r in results) / n, 4),
-                "mean_r_aesthetic": round(sum(r["r_aesthetic"] for r in results) / n, 4),
+                "mean_r_aesthetic": round(sum(aes_vals) / len(aes_vals), 4) if aes_vals else 0.0,
                 "mean_r_av_sync": round(sum(r["r_av_sync"] for r in results) / n, 4),
-                "mean_clap_score": round(sum(r["clap_score"] for r in results) / n, 4),
+                "mean_clap_score": round(sum(clap_vals) / len(clap_vals), 4) if clap_vals else 0.0,
                 "mean_tokens_per_turn": round(sum(all_toks) / max(1, len(all_toks)), 1),
             }
             summary["efforts"][str(eff)] = eff_metrics

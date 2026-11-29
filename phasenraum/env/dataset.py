@@ -44,6 +44,19 @@ def load_audio_manifest(data_root: Path) -> list[AudioConditioningSpec]:
     return [AudioConditioningSpec.model_validate(item) for item in raw]
 
 
+def split_audio_clips(
+    all_clips: list[AudioConditioningSpec], split: str
+) -> list[AudioConditioningSpec]:
+    """Reserve a disjoint subset of audio clips for eval when >= 4 clips exist."""
+    if len(all_clips) < 4:
+        return list(all_clips)
+    ordered = sorted(all_clips, key=lambda c: c.clip_id)
+    n_eval = max(2, len(ordered) // 4)
+    if split == "eval":
+        return ordered[-n_eval:]
+    return ordered[:-n_eval]
+
+
 class PhasenraumRLDataset(RLDataset):
     """Samples factorized (style x subgenre x mode) TaskSpecs with strict train/holdout split."""
 
@@ -67,14 +80,22 @@ class PhasenraumRLDataset(RLDataset):
         self.num_batches = num_batches
         self.pinned_effort = pinned_effort
         self.rng = random.Random(seed)
-        self.env_kwargs = env_kwargs or {}
-        self.diversity_penalizer = RollingArchiveDiversityPenalizer()
+
+        # Enforce zero holdout centroid leakage into training negatives
+        sanitized_kwargs = dict(env_kwargs or {})
+        if split == "train" and isinstance(sanitized_kwargs.get("style_centroids"), dict):
+            sanitized_kwargs["style_centroids"] = {
+                k: v for k, v in sanitized_kwargs["style_centroids"].items() if k in TRAIN_STYLE_IDS
+            }
+        self.env_kwargs = sanitized_kwargs
+
+        # Disable mutable diversity archive on eval split so checkpoint evals stay stationary
+        self.diversity_penalizer = RollingArchiveDiversityPenalizer() if split == "train" else None
 
         self.style_images = load_style_images_manifest(data_root)
-        self.audio_clips = load_audio_manifest(data_root)
+        self.audio_clips = split_audio_clips(load_audio_manifest(data_root), split)
         self.allowed_styles = TRAIN_STYLE_IDS if split == "train" else HOLDOUT_STYLE_IDS
 
-        # Enforce zero holdout leakage into training
         if split == "train":
             overlap = set(self.allowed_styles) & set(HOLDOUT_STYLE_IDS)
             assert not overlap, f"Holdout leakage detected: {overlap}"

@@ -83,3 +83,31 @@ def test_configure_tinker_trackio_disables_wandb_and_routes_metrics(
         ml_logger.log_metrics({"reward/mean": 0.62, "gate": 0.88, "r_group_diversity": -0.01}, step=1)
     finally:
         ml_logger.close()
+
+
+def test_watchdog_skips_eval_metrics_and_reads_env_all_keys():
+    from phasenraum.tracking import DiagnosticAlertWatchdog
+
+    fired: list[tuple[str, str]] = []
+
+    class StubRun:
+        def alert(self, *, title: str, text: str, level: object) -> None:
+            fired.append((title, str(level)))
+
+    wd = DiagnosticAlertWatchdog(run=StubRun())
+    # Test/eval metrics must not trigger training alerts
+    wd.check_rl(step=25, metrics={"test/env/all/gate": 0.0, "test/env/all/malformed": 1.0})
+    assert fired == []
+
+    # Training env/all/gate collapse after step 10 triggers alert
+    wd.check_rl(step=25, metrics={"env/all/gate": 0.15})
+    assert any("gate collapse" in t.lower() for t, _ in fired)
+
+    # SFT check handles train_mean_nll=0.0 explicitly (fires vanishing loss after step 5)
+    fired.clear()
+    wd.check_sft(step=10, metrics={"train_mean_nll": 0.0})
+    assert any("vanishing loss" in t.lower() for t, _ in fired)
+    fired.clear()
+    wd.check_sft(step=11, metrics={"train_mean_nll": 8.5})
+    assert any("loss divergence" in t.lower() for t, _ in fired)
+

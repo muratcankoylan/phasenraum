@@ -175,12 +175,19 @@ async def evaluate_checkpoint(
     records = await asyncio.gather(*(_eval_task(i, b.task) for i, b in enumerate(builders)))
     n = max(1, len(records))
     passed = [r for r in records if r["turn2_ok"] == 1]
+    audio_records = [r for r in records if r["mode"] != "audio_to_visual"]
+    audio_passed = [r for r in passed if r["mode"] != "audio_to_visual"]
 
-    def _mean(key: str, subset: list[dict[str, Any]] | None = None) -> float:
-        src = records if subset is None else subset
-        if not src:
+    def _mean_present(key: str, subset: list[dict[str, Any]]) -> float:
+        vals = [float(r["metrics"][key]) for r in subset if key in r["metrics"]]
+        if not vals:
             return 0.0
-        vals = [float(r["metrics"].get(key, 0.0)) for r in src]
+        return round(sum(vals) / len(vals), 4)
+
+    def _mean_zero_fill(key: str, subset: list[dict[str, Any]]) -> float:
+        if not subset:
+            return 0.0
+        vals = [float(r["metrics"].get(key, 0.0)) for r in subset]
         return round(sum(vals) / len(vals), 4)
 
     summary = {
@@ -194,16 +201,17 @@ async def evaluate_checkpoint(
         "turn2_gate_rate": round(sum(r["turn2_ok"] for r in records) / n, 4),
         "malformed_rate": round(sum(r["malformed"] for r in records) / (2 * n), 4),
         "mean_reward": round(sum(r["reward"] for r in records) / n, 4),
-        "mean_r_style_contrast": _mean("r_style_contrast"),
-        "mean_style_margin": _mean("style_margin"),
-        "mean_r_aesthetic": _mean("r_aesthetic"),
-        "mean_r_av_sync": _mean("r_av_sync"),
-        "mean_r_audio_math": _mean("r_audio_math"),
-        "mean_clap_score": _mean("clap_score"),
-        "mean_vlm_vis_win": _mean("vlm_vis_win", passed),
-        "mean_vlm_aud_win": _mean("vlm_aud_win", passed),
-        "mean_judge_order_agreement": _mean("judge_order_agreement", passed),
+        "mean_r_style_contrast": _mean_zero_fill("r_style_contrast", records),
+        "mean_style_margin": _mean_present("style_margin", passed),
+        "mean_r_aesthetic": _mean_present("r_aesthetic", passed),
+        "mean_r_av_sync": _mean_zero_fill("r_av_sync", records),
+        "mean_r_audio_math": _mean_zero_fill("r_audio_math", audio_records),
+        "mean_clap_score": _mean_present("clap_score", audio_passed),
+        "mean_vlm_vis_win": _mean_present("vlm_vis_win", passed),
+        "mean_vlm_aud_win": _mean_present("vlm_aud_win", audio_passed),
+        "mean_judge_order_agreement": _mean_present("judge_order_agreement", passed),
         "passed_count": len(passed),
+        "audio_mode_count": len(audio_records),
         "records": records,
     }
 

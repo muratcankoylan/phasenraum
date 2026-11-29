@@ -18,6 +18,7 @@ from tinker_cookbook.rl.types import RLDatasetBuilder
 
 from phasenraum.env.dataset import PhasenraumRLDataset
 from phasenraum.scorers.inkling_small_judge import InklingSmallPairwiseJudge
+from phasenraum.styles import TRAIN_STYLE_IDS
 from phasenraum.tracking import (
     DEFAULT_TRACKIO_PROJECT,
     configure_tinker_trackio,
@@ -37,6 +38,7 @@ class PhasenraumDatasetBuilder(RLDatasetBuilder):
     use_judge: bool
     centroids_json: str | None = None
     ref_pool_json: str | None = None
+    eval_ref_pool_json: str | None = None
 
     async def __call__(self):
         from tinker_cookbook import model_info
@@ -56,24 +58,47 @@ class PhasenraumDatasetBuilder(RLDatasetBuilder):
             modal_sandbox_cls = modal.Cls.from_name("phasenraum-sandbox", "SandboxWorker")
             modal_scorer_cls = modal.Cls.from_name("phasenraum-scorer", "NeuralScorer")
 
-        style_centroids: dict[str, list[float]] = {}
+        all_centroids: dict[str, list[float]] = {}
         if self.centroids_json and Path(self.centroids_json).exists():
-            style_centroids = json.loads(Path(self.centroids_json).read_text(encoding="utf-8"))
+            all_centroids = json.loads(Path(self.centroids_json).read_text(encoding="utf-8"))
+        # Strictly exclude holdout centroids from training contrastive negatives
+        train_centroids = {k: v for k, v in all_centroids.items() if k in TRAIN_STYLE_IDS}
 
-        ref_pool: dict[str, list[tuple[str, str | None]]] = {}
+        train_ref_pool: dict[str, list[tuple[str, str | None]]] = {}
         if self.ref_pool_json and Path(self.ref_pool_json).exists():
             raw_pool = json.loads(Path(self.ref_pool_json).read_text(encoding="utf-8"))
-            ref_pool = {k: [(item[0], item[1]) for item in v] for k, v in raw_pool.items()}
+            train_ref_pool = {k: [(item[0], item[1]) for item in v] for k, v in raw_pool.items() if k in TRAIN_STYLE_IDS}
+
+        eval_ref_pool: dict[str, list[tuple[str, str | None]]] = {}
+        eval_pool_path = (
+            Path(self.eval_ref_pool_json)
+            if self.eval_ref_pool_json
+            else Path(self.data_root) / "reference_pool_all.json"
+        )
+        if eval_pool_path.exists():
+            raw_eval_pool = json.loads(eval_pool_path.read_text(encoding="utf-8"))
+            eval_ref_pool = {k: [(item[0], item[1]) for item in v] for k, v in raw_eval_pool.items()}
+        else:
+            eval_ref_pool = train_ref_pool
 
         judge = InklingSmallPairwiseJudge() if self.use_judge else None
 
-        env_kwargs: dict[str, Any] = {
+        train_env_kwargs: dict[str, Any] = {
             "max_turns": 2,
             "modal_sandbox_cls": modal_sandbox_cls,
             "modal_scorer_cls": modal_scorer_cls,
-            "style_centroids": style_centroids,
+            "style_centroids": train_centroids,
             "pairwise_judge": judge,
-            "reference_pool": ref_pool,
+            "reference_pool": train_ref_pool,
+            "use_judge": self.use_judge,
+        }
+        eval_env_kwargs: dict[str, Any] = {
+            "max_turns": 2,
+            "modal_sandbox_cls": modal_sandbox_cls,
+            "modal_scorer_cls": modal_scorer_cls,
+            "style_centroids": all_centroids,
+            "pairwise_judge": judge,
+            "reference_pool": eval_ref_pool,
             "use_judge": self.use_judge,
         }
 
@@ -86,7 +111,7 @@ class PhasenraumDatasetBuilder(RLDatasetBuilder):
             num_batches=self.num_batches,
             pinned_effort=self.pinned_effort,
             seed=42,
-            env_kwargs=env_kwargs,
+            env_kwargs=train_env_kwargs,
         )
         eval_ds = PhasenraumRLDataset(
             data_root=Path(self.data_root),
@@ -97,7 +122,7 @@ class PhasenraumDatasetBuilder(RLDatasetBuilder):
             num_batches=1,
             pinned_effort=self.pinned_effort,
             seed=999,
-            env_kwargs=env_kwargs,
+            env_kwargs=eval_env_kwargs,
         )
         return train_ds, eval_ds
 
@@ -108,7 +133,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Phase 5 Tinker RL Training (Inkling-2-Mini + Trackio)")
     parser.add_argument("--data-root", default="data/phase2_dataset")
     parser.add_argument("--model", default="thinkingmachines/Inkling-2-Mini")
-    parser.add_argument("--sft-checkpoint", default=None, help="Tinker SFT checkpoint path from Phase 4")
+    parser.add_argument("--sft-checkpoint", default=None, help="Tinker SFT training state URI from Phase 4")
     parser.add_argument("--effort", type=float, default=0.7)
     parser.add_argument("--lr-mult", type=float, default=0.1, help="Multiplier on hyperparam_utils.get_lr()")
     parser.add_argument("--lora-rank", type=int, default=32)
@@ -126,6 +151,7 @@ def main() -> None:
     parser.add_argument("--no-trackio", action="store_true", help="Disable Trackio logging")
     parser.add_argument("--centroids-json", default="data/phase2_dataset/style_centroids.json")
     parser.add_argument("--ref-pool-json", default="data/phase2_dataset/reference_pool.json")
+    parser.add_argument("--eval-ref-pool-json", default="data/phase2_dataset/reference_pool_all.json")
     parser.add_argument("--use-modal", action="store_true")
     parser.add_argument("--use-judge", action="store_true")
     args = parser.parse_args()
@@ -145,22 +171,21 @@ def main() -> None:
     base_lr = hyperparam_utils.get_lr(args.model)
     rl_lr = args.lr_mult * base_lr
 
+    # Pad num_batches so `remove_constant_reward_groups=True` never exhausts batches before `max_steps`
     ds_builder = PhasenraumDatasetBuilder(
         data_root=str(args.data_root),
         model_name=args.model,
         pinned_effort=args.effort,
         groups_per_batch=args.groups_per_batch,
         group_size=args.group_size,
-        num_batches=args.steps,
+        num_batches=max(args.steps * 2, args.steps + 20),
         use_modal=args.use_modal,
         use_judge=args.use_judge,
         centroids_json=str(args.centroids_json) if args.centroids_json else None,
         ref_pool_json=str(args.ref_pool_json) if args.ref_pool_json else None,
+        eval_ref_pool_json=str(args.eval_ref_pool_json) if args.eval_ref_pool_json else None,
     )
 
-    # Note: tinker_cookbook.rl.train.Config names its experiment-logger fields
-    # `wandb_project` / `wandb_name`; `configure_tinker_trackio` disables W&B
-    # and routes these fields exclusively to `PhasenraumTrackioLogger`.
     cfg = Config(
         learning_rate=rl_lr,
         dataset_builder=ds_builder,
@@ -170,6 +195,7 @@ def main() -> None:
         log_path=args.log_path,
         eval_every=args.eval_every,
         save_every=args.save_every,
+        max_steps=args.steps,
         load_checkpoint_path=args.sft_checkpoint,
         wandb_project=None if args.no_trackio else args.trackio_project,
         wandb_name=None if args.no_trackio else args.trackio_name,

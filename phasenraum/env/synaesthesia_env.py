@@ -18,19 +18,31 @@ from phasenraum.tinker_utils import extract_assistant_text, make_image_part
 
 try:
     import tinker
+    from tinker_cookbook.renderers.base import ParseTermination
     from tinker_cookbook.rl.types import Action, ActionExtra, Env, StepResult
-    from tml_renderers.v0 import ParseTermination
-except ImportError:  # Allows local Phase 1 sandbox & unit testing before installing tinker extra
+except ImportError:  # Allows non-tinker unit tests when `[tinker]` extra is not installed
     tinker = None  # type: ignore[assignment]
+    ParseTermination = None  # type: ignore[assignment]
     Action = list[int]  # type: ignore[misc,assignment]
     ActionExtra = dict[str, Any]  # type: ignore[misc,assignment]
     Env = object  # type: ignore[misc,assignment]
     StepResult = dict[str, Any]  # type: ignore[misc,assignment]
-    ParseTermination = None  # type: ignore[assignment]
 
 
 class SandboxInfraError(RuntimeError):
     """Raised on transient Modal/GPU/HTTP failures so Tinker MinViableGroup isolates them."""
+
+
+def validate_artifact_matches_task(artifact: Any, task: TaskSpec) -> str | None:
+    """Prevent mode-switch reward hacking (e.g. emitting coupled_av on audio_to_visual tasks)."""
+    if artifact.meta.mode != task.mode:
+        return (
+            f"Mode mismatch: task requires mode='{task.mode}', but artifact declared "
+            f"meta.mode='{artifact.meta.mode}'."
+        )
+    if task.mode == "audio_to_visual" and artifact.audio_dsp is not None:
+        return "Mode 'audio_to_visual' requires audio_dsp to be null (visuals must react to the provided external audio)."
+    return None
 
 
 class SynaesthesiaEnv(Env):
@@ -67,11 +79,17 @@ class SynaesthesiaEnv(Env):
         self.last_total_reward: float = 0.0
         self.last_artifact: Any = None
         self.last_sandbox_result: SandboxResult | None = None
-        self._tmp_dir = Path(tempfile.mkdtemp(prefix=f"pr_ep_{task.task_id}_"))
+        self._tmp_dir: Path | None = None
+
+    def _get_tmp_dir(self) -> Path:
+        if self._tmp_dir is None:
+            self._tmp_dir = Path(tempfile.mkdtemp(prefix=f"pr_ep_{self.task.task_id}_"))
+        return self._tmp_dir
 
     def cleanup(self) -> None:
-        if self._tmp_dir.exists():
+        if self._tmp_dir is not None and self._tmp_dir.exists():
             shutil.rmtree(self._tmp_dir, ignore_errors=True)
+        self._tmp_dir = None
 
     async def initial_observation(self):
         user_content: list[dict[str, Any]] = [{"type": "text", "text": build_turn1_prompt(self.task)}]
@@ -88,7 +106,7 @@ class SynaesthesiaEnv(Env):
         return model_input, self.renderer.get_stop_sequences()
 
     async def _run_sandbox(self, artifact) -> tuple[SandboxResult, dict[str, Any]]:
-        turn_dir = self._tmp_dir / f"turn_{self.turn}"
+        turn_dir = self._get_tmp_dir() / f"turn_{self.turn}"
         turn_dir.mkdir(parents=True, exist_ok=True)
         ext_wav = self.task.audio_spec.wav_path if self.task.audio_spec else None
 
@@ -111,7 +129,6 @@ class SynaesthesiaEnv(Env):
 
             res = SandboxResult.model_validate(payload["result"])
             media = payload.get("media", {})
-            # Materialize returned PNGs/WAV locally for base64 feedback + Tinker judge
             if media.get("contact_sheet_b64"):
                 cs = turn_dir / "contact_sheet.png"
                 cs.write_bytes(base64.b64decode(media["contact_sheet_b64"]))
@@ -126,7 +143,6 @@ class SynaesthesiaEnv(Env):
                 res.wav_path = str(wp)
             return res, media
 
-        # Local fallback (used for smoke tests / local debugging)
         res = await asyncio.to_thread(
             evaluate_artifact_locally,
             artifact,
@@ -155,16 +171,17 @@ class SynaesthesiaEnv(Env):
         media: dict[str, Any],
         *,
         run_judge: bool,
-    ) -> dict[str, float]:
-        out = {
+    ) -> dict[str, Any]:
+        out: dict[str, Any] = {
             "style_contrast": 0.5,
-            "style_margin": 0.0,
+            "style_margin": None,
             "perturbed_retention": 1.0,
-            "clap_score": 0.5,
+            "clap_score": None,
             "hpsv3_norm": 0.5,
-            "vlm_vis_win": 0.5,
-            "vlm_aud_win": 0.5,
-            "judge_order_agreement": 1.0,
+            "vlm_vis_win": None,
+            "vlm_aud_win": None,
+            "judge_order_agreement": None,
+            "scored_style": False,
         }
         if not res.ok:
             return out
@@ -197,6 +214,7 @@ class SynaesthesiaEnv(Env):
                 out["style_margin"] = dino_res.get("margin", 0.0)
                 out["hpsv3_norm"] = dino_res.get("r_aesthetic", 0.5)
                 out["perturbed_retention"] = dino_res["perturbed_style_retention"]
+                out["scored_style"] = True
 
                 if self.task.mode != "audio_to_visual" and media.get("wav_b64"):
                     clap_res = await scorer.score_audio_clap.remote.aio(
@@ -211,28 +229,41 @@ class SynaesthesiaEnv(Env):
             except Exception as exc:
                 raise SandboxInfraError(f"Modal neural scorer failed: {exc}") from exc
 
-        # Only query the expensive native Audio+Vision pairwise judge on the final turn
-        if (
-            run_judge
-            and self.use_judge
-            and self.pairwise_judge is not None
-            and res.contact_sheet_png_path
-            and self.task.style_ids[0] in self.reference_pool
-        ):
-            refs = self.reference_pool[self.task.style_ids[0]][:2]
+        # Only query the native Audio+Vision pairwise judge on the final turn
+        if run_judge and self.use_judge and self.pairwise_judge is not None and res.contact_sheet_png_path:
+            refs: list[tuple[str, str | None]] = []
+            if len(self.task.style_ids) == 2:
+                # For dual_style_blend, pull 1 reference from each style and pass BOTH style PNGs + descriptions
+                for sid in self.task.style_ids:
+                    if sid in self.reference_pool and self.reference_pool[sid]:
+                        refs.append(self.reference_pool[sid][0])
+                s0 = STYLE_FAMILIES[self.task.style_ids[0]]
+                s1 = STYLE_FAMILIES[self.task.style_ids[1]]
+                style_desc = (
+                    f"FUSION of (1) {s0.display_name}: {s0.visual_grammar} "
+                    f"AND (2) {s1.display_name}: {s1.visual_grammar}"
+                )
+                style_png_arg: Any = list(self.task.style_image_paths)
+            else:
+                sid = self.task.style_ids[0]
+                refs = list(self.reference_pool.get(sid, [])[:2])
+                spec = STYLE_FAMILIES[sid]
+                style_desc = f"{spec.display_name}: {spec.visual_grammar}"
+                style_png_arg = self.task.style_image_paths[0]
+
             if refs:
-                style_spec = STYLE_FAMILIES[self.task.style_ids[0]]
                 try:
                     j_res = await self.pairwise_judge.score_against_references(
-                        style_png=self.task.style_image_paths[0],
-                        style_desc=f"{style_spec.display_name}: {style_spec.visual_grammar}",
+                        style_png=style_png_arg,
+                        style_desc=style_desc,
                         subgenre=self.task.subgenre,
                         cand_vis_png=res.contact_sheet_png_path,
                         ref_pairs=refs,
                         cand_wav=res.wav_path if self.task.mode != "audio_to_visual" else None,
                     )
                     out["vlm_vis_win"] = j_res["visual_win_rate"]
-                    out["vlm_aud_win"] = j_res["audio_win_rate"]
+                    if self.task.mode != "audio_to_visual":
+                        out["vlm_aud_win"] = j_res["audio_win_rate"]
                     out["judge_order_agreement"] = j_res.get("order_agreement_rate", 1.0)
                 except Exception as exc:
                     raise SandboxInfraError(f"Inkling-Small judge call failed: {exc}") from exc
@@ -240,6 +271,11 @@ class SynaesthesiaEnv(Env):
         return out
 
     async def step(self, action: Action, *, extra: ActionExtra | None = None):
+        # Clear stale Turn 1 state so Turn 2 failures never leak Turn 1 artifacts/shingles
+        self.last_shingles = None
+        self.last_artifact = None
+        self.last_sandbox_result = None
+
         msg, term = self.renderer.parse_response(action)
         self.turn += 1
         is_final = self.turn >= self.max_turns
@@ -249,52 +285,69 @@ class SynaesthesiaEnv(Env):
         if ParseTermination is not None and term == ParseTermination.MALFORMED:
             if not is_final:
                 return self._build_repair_step(
-                    assistant_text=extract_assistant_text(msg),
+                    assistant_msg={"role": "assistant", "content": extract_assistant_text(msg)},
                     err_text="ParseTermination.MALFORMED: response truncated or malformed structure.",
+                    malformed=True,
                 )
+            self.last_total_reward = -0.1
             return StepResult(
                 reward=-0.1,
                 episode_done=True,
                 next_observation=empty_obs,
                 next_stop_condition=[],
-                metrics={"malformed": 1.0, "gate": 0.0},
+                metrics={"malformed": 1.0, "parse_error": 0.0, "gate": 0.0},
             )
 
         raw_text = extract_assistant_text(msg)
         artifact, parse_err = parse_artifact_from_text(raw_text)
+        if artifact is not None:
+            mode_err = validate_artifact_matches_task(artifact, self.task)
+            if mode_err is not None:
+                artifact = None
+                parse_err = mode_err
+
         if artifact is None:
             if not is_final:
-                return self._build_repair_step(raw_text, parse_err or "Failed to parse JSON artifact.")
+                return self._build_repair_step(
+                    assistant_msg=msg,
+                    err_text=parse_err or "Failed to parse JSON artifact.",
+                    parse_error=True,
+                )
+            self.last_total_reward = 0.0
             return StepResult(
                 reward=0.0,
                 episode_done=True,
                 next_observation=empty_obs,
                 next_stop_condition=[],
-                metrics={"parse_error": 1.0, "gate": 0.0},
+                metrics={"malformed": 0.0, "parse_error": 1.0, "gate": 0.0},
             )
 
         res, media = await self._run_sandbox(artifact)
         self.last_artifact = artifact
         self.last_sandbox_result = res
-        if res.ast_gate is not None:
+        if is_final and res.ok and res.ast_gate is not None:
             self.last_shingles = res.ast_gate.shingles
 
         neural = await self._score_neural(res, media, run_judge=is_final)
-        rb = compute_trajectory_reward(
+
+        # Compute matched judge-free core on both turns so Turn 1 -> Turn 2 r_refine is apples-to-apples
+        clap_for_reward = neural["clap_score"] if neural["clap_score"] is not None else 0.5
+        judge_free_rb = compute_trajectory_reward(
             mode=self.task.mode,
             sandbox_res=res,
             style_contrast=neural["style_contrast"],
             hpsv3_norm=neural["hpsv3_norm"],
-            vlm_pairwise_win_rate=neural["vlm_vis_win"],
-            clap_audio_score=neural["clap_score"],
-            audio_judge_win_rate=neural["vlm_aud_win"] if self.task.mode != "audio_to_visual" else None,
+            vlm_pairwise_win_rate=None,
+            clap_audio_score=clap_for_reward,
+            audio_judge_win_rate=None,
             perturbed_style_retention=neural["perturbed_retention"],
-            turn1_core_score=self.turn1_core_score if self.turn > 1 else None,
+            turn1_core_score=None,
         )
 
         if not is_final:
-            self.turn1_core_score = rb.core_score
-            self.history.append({"role": "assistant", "content": raw_text})
+            self.turn1_core_score = judge_free_rb.core_score
+            # Preserve parsed `msg` (including ThinkingPart) so TmlV0Renderer keeps prefix KV extension
+            self.history.append(msg)
             feedback_parts: list[dict[str, Any]] = [
                 {"type": "text", "text": build_turn2_refinement_prompt(res, turn1_error=res.error)}
             ]
@@ -309,37 +362,73 @@ class SynaesthesiaEnv(Env):
                 episode_done=False,
                 next_observation=next_obs,
                 next_stop_condition=self.renderer.get_stop_sequences(),
-                metrics={"turn1_core": rb.core_score, "turn1_ok": float(res.ok)},
+                metrics={
+                    "malformed": 0.0,
+                    "parse_error": 0.0,
+                    "turn1_core": judge_free_rb.core_score,
+                    "turn1_ok": float(res.ok),
+                },
             )
 
+        rb = compute_trajectory_reward(
+            mode=self.task.mode,
+            sandbox_res=res,
+            style_contrast=neural["style_contrast"],
+            hpsv3_norm=neural["hpsv3_norm"],
+            vlm_pairwise_win_rate=neural["vlm_vis_win"],
+            clap_audio_score=clap_for_reward,
+            audio_judge_win_rate=neural["vlm_aud_win"] if self.task.mode != "audio_to_visual" else None,
+            perturbed_style_retention=neural["perturbed_retention"],
+            turn1_core_score=self.turn1_core_score if self.turn > 1 else None,
+            turn2_refine_core=judge_free_rb.core_score,
+        )
+
         self.last_total_reward = rb.total_reward
+        step_metrics: dict[str, float] = {
+            "malformed": 0.0,
+            "parse_error": 0.0,
+            "gate": rb.gate,
+            "r_style_contrast": rb.r_style_contrast,
+            "r_visual_taste": rb.r_visual_taste,
+            "r_av_sync": rb.r_av_sync,
+            "r_param_edit": rb.r_param_edit,
+            "r_refine": rb.r_refine,
+            "elapsed_ms": res.elapsed_ms,
+        }
+        # Only log neural / audio-specific metrics when actually measured (avoids dummy 0.5/0.0 pollution)
+        if res.ok and neural["scored_style"]:
+            step_metrics["r_aesthetic"] = float(neural["hpsv3_norm"])
+            if neural["style_margin"] is not None:
+                step_metrics["style_margin"] = float(neural["style_margin"])
+        if self.task.mode != "audio_to_visual":
+            step_metrics["r_audio_math"] = rb.r_audio_math
+            if res.ok and neural["clap_score"] is not None:
+                step_metrics["clap_score"] = float(neural["clap_score"])
+        if res.ok and neural["vlm_vis_win"] is not None:
+            step_metrics["vlm_vis_win"] = float(neural["vlm_vis_win"])
+            step_metrics["judge_order_agreement"] = float(neural["judge_order_agreement"] or 1.0)
+        if res.ok and neural["vlm_aud_win"] is not None:
+            step_metrics["vlm_aud_win"] = float(neural["vlm_aud_win"])
+
         return StepResult(
             reward=rb.total_reward,
             episode_done=True,
             next_observation=empty_obs,
             next_stop_condition=[],
-            metrics={
-                "gate": rb.gate,
-                "r_style_contrast": rb.r_style_contrast,
-                "style_margin": neural["style_margin"],
-                "r_aesthetic": neural["hpsv3_norm"],
-                "r_visual_taste": rb.r_visual_taste,
-                "r_audio_math": rb.r_audio_math,
-                "clap_score": neural["clap_score"],
-                "r_av_sync": rb.r_av_sync,
-                "r_param_edit": rb.r_param_edit,
-                "r_refine": rb.r_refine,
-                "vlm_vis_win": neural["vlm_vis_win"],
-                "vlm_aud_win": neural["vlm_aud_win"],
-                "judge_order_agreement": neural["judge_order_agreement"],
-                "elapsed_ms": res.elapsed_ms,
-            },
+            metrics=step_metrics,
             logs={"task_id": self.task.task_id, "diagnostics": res.diagnostics_text},
         )
 
-    def _build_repair_step(self, assistant_text: str, err_text: str):
+    def _build_repair_step(
+        self,
+        assistant_msg: dict[str, Any],
+        err_text: str,
+        *,
+        malformed: bool = False,
+        parse_error: bool = False,
+    ):
         self.turn1_core_score = 0.0
-        self.history.append({"role": "assistant", "content": assistant_text})
+        self.history.append(assistant_msg)
         self.history.append(
             {
                 "role": "user",
@@ -352,5 +441,9 @@ class SynaesthesiaEnv(Env):
             episode_done=False,
             next_observation=next_obs,
             next_stop_condition=self.renderer.get_stop_sequences(),
-            metrics={"turn1_ok": 0.0},
+            metrics={
+                "malformed": 1.0 if malformed else 0.0,
+                "parse_error": 1.0 if parse_error else 0.0,
+                "turn1_ok": 0.0,
+            },
         )
