@@ -15,10 +15,11 @@ import hashlib
 import json
 import math
 import random
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 
 
 def _wilson_ci(wins: float, n: int, z: float = 1.96) -> tuple[float, float, float]:
@@ -138,35 +139,52 @@ HTML_PAGE = """<!doctype html>
   <div id="stats"></div>
 <script>
 let cur = null;
+let voting = false;
+function setVoteButtonsDisabled(disabled) {
+  document.querySelectorAll('.votes button').forEach(b => { b.disabled = disabled; });
+}
 async function loadNext() {
+  setVoteButtonsDisabled(true);
   const r = await fetch('/api/next');
   const d = await r.json();
   document.getElementById('progress').textContent = `${d.voted} / ${d.total} voted`;
   if (d.done) {
+    cur = null;
     document.getElementById('meta').textContent = 'STUDY COMPLETE';
     document.getElementById('stats').textContent = JSON.stringify(d.summary);
     return;
   }
   cur = d.pair;
+  const pid = encodeURIComponent(cur.pair_id);
   document.getElementById('meta').textContent = `${cur.genre.toUpperCase()} | ${cur.bpm} BPM | STYLE: ${cur.style_id} (${cur.style_split})`;
-  document.getElementById('lArc').src = `/media?p=${encodeURIComponent(cur.left_arc)}`;
-  document.getElementById('lMot').src = `/media?p=${encodeURIComponent(cur.left_motion)}`;
-  document.getElementById('rArc').src = `/media?p=${encodeURIComponent(cur.right_arc)}`;
-  document.getElementById('rMot').src = `/media?p=${encodeURIComponent(cur.right_motion)}`;
-  document.getElementById('aDrop').src = cur.drop_wav ? `/media?p=${encodeURIComponent(cur.drop_wav)}` : '';
-  document.getElementById('aBrk').src = cur.breakdown_wav ? `/media?p=${encodeURIComponent(cur.breakdown_wav)}` : '';
+  document.getElementById('lArc').src = `/api/media/${pid}/left_arc`;
+  document.getElementById('lMot').src = `/api/media/${pid}/left_motion`;
+  document.getElementById('rArc').src = `/api/media/${pid}/right_arc`;
+  document.getElementById('rMot').src = `/api/media/${pid}/right_motion`;
+  document.getElementById('aDrop').src = cur.has_drop_wav ? `/api/media/${pid}/drop_wav` : '';
+  document.getElementById('aBrk').src = cur.has_breakdown_wav ? `/api/media/${pid}/breakdown_wav` : '';
   if (d.summary) document.getElementById('stats').textContent = `Votes recorded: ${d.voted} (names hidden until export)`;
+  setVoteButtonsDisabled(false);
 }
 async function vote(choice) {
-  if (!cur) return;
-  await fetch('/api/vote', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({pair_id: cur.pair_id, choice})
-  });
+  if (!cur || voting) return;
+  voting = true;
+  const pairId = cur.pair_id;
+  cur = null;
+  setVoteButtonsDisabled(true);
+  try {
+    await fetch('/api/vote', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({pair_id: pairId, choice})
+    });
+  } finally {
+    voting = false;
+  }
   await loadNext();
 }
 window.addEventListener('keydown', e => {
+  if (e.repeat || voting || !cur) return;
   if (e.key.toLowerCase() === 'l') vote('LEFT');
   if (e.key.toLowerCase() === 't') vote('TIE');
   if (e.key.toLowerCase() === 'r') vote('RIGHT');
@@ -196,6 +214,8 @@ def main() -> None:
     pair_by_id = {p["pair_id"]: p for p in pairs}
 
     allowed_roots = {run_a, run_b, Path(args.corpus).resolve().parent}
+    vote_lock = threading.Lock()
+    valid_media_slots = ("left_arc", "left_motion", "right_arc", "right_motion", "drop_wav", "breakdown_wav")
 
     def _load_votes() -> dict[str, dict[str, Any]]:
         if not votes_path.exists():
@@ -242,23 +262,45 @@ def main() -> None:
                 self.wfile.write(raw)
                 return
             if parsed.path == "/api/next":
-                voted = _load_votes()
-                rem = [p for p in pairs if p["pair_id"] not in voted]
+                with vote_lock:
+                    voted = _load_votes()
+                    rem = [p for p in pairs if p["pair_id"] not in voted]
+                    summary = _summary() if not rem else {"n": len(voted)}
                 if not rem:
-                    self._json({"done": True, "voted": len(voted), "total": len(pairs), "summary": _summary()})
+                    self._json({"done": True, "voted": len(voted), "total": len(pairs), "summary": summary})
                 else:
-                    p = dict(rem[0])
-                    # Never expose true system labels to the client!
-                    p.pop("left_sys", None)
-                    p.pop("right_sys", None)
-                    self._json({"done": False, "voted": len(voted), "total": len(pairs), "pair": p, "summary": {"n": len(voted)}})
+                    src = rem[0]
+                    # Strictly opaque client payload: never expose system labels or filesystem paths!
+                    blind_pair = {
+                        "pair_id": src["pair_id"],
+                        "style_id": src["style_id"],
+                        "style_split": src["style_split"],
+                        "genre": src["genre"],
+                        "bpm": src["bpm"],
+                        "has_drop_wav": bool(src.get("drop_wav")),
+                        "has_breakdown_wav": bool(src.get("breakdown_wav")),
+                    }
+                    self._json({"done": False, "voted": len(voted), "total": len(pairs), "pair": blind_pair, "summary": summary})
                 return
             if parsed.path == "/api/summary":
-                self._json(_summary())
+                with vote_lock:
+                    self._json(_summary())
                 return
-            if parsed.path == "/media":
-                qs = parse_qs(parsed.query)
-                req_p = Path((qs.get("p") or [""])[0]).resolve()
+            if parsed.path.startswith("/api/media/"):
+                parts = parsed.path.split("/")
+                if len(parts) != 5:
+                    self.send_error(404)
+                    return
+                _, _, _, pid, slot = parts
+                pair = pair_by_id.get(pid)
+                if not pair or slot not in valid_media_slots:
+                    self.send_error(404)
+                    return
+                raw_path = pair.get(slot)
+                if not raw_path:
+                    self.send_error(404)
+                    return
+                req_p = Path(str(raw_path)).resolve()
                 if not req_p.exists() or not any(req_p.is_relative_to(rt) for rt in allowed_roots):
                     self.send_error(403)
                     return
@@ -267,6 +309,7 @@ def main() -> None:
                 self.send_response(200)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(data)
                 return
@@ -276,8 +319,12 @@ def main() -> None:
             if self.path != "/api/vote":
                 self.send_error(404)
                 return
-            ln = int(self.headers.get("Content-Length", "0"))
-            body = json.loads(self.rfile.read(ln).decode("utf-8"))
+            try:
+                ln = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(ln).decode("utf-8"))
+            except (ValueError, json.JSONDecodeError):
+                self._json({"error": "invalid"}, status=400)
+                return
             pid = str(body.get("pair_id", ""))
             choice = str(body.get("choice", "TIE")).upper()
             pair = pair_by_id.get(pid)
@@ -294,9 +341,15 @@ def main() -> None:
                 "choice": choice,
                 "winner": winner,
             }
-            with votes_path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(rec) + "\n")
-            self._json({"ok": True, "summary": _summary()})
+            with vote_lock:
+                voted = _load_votes()
+                if pid in voted:
+                    self._json({"error": "already_voted", "summary": _summary()}, status=409)
+                    return
+                with votes_path.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(rec) + "\n")
+                summary = _summary()
+            self._json({"ok": True, "summary": summary})
 
     srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print(f"Blind Human Preference UI running at http://127.0.0.1:{args.port} ({len(pairs)} pairs; votes -> {votes_path})")

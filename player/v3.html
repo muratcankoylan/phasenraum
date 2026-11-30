@@ -1715,21 +1715,32 @@ void main() {
 
       function sampleProfileAt(prof, t) {
         if (!prof || !prof.energy || !prof.energy.length) {
-          return { sub: 0.2, low_mid: 0.2, high_mid: 0.2, high: 0.15, energy: 0.2, kick_env: 0.1, onset: 0.1, harmonic: 0.7, percussive: 0.3, centroid: 0.4, section_energy: 0.3, beat_phase: 0, bar_phase: 0 };
+          return { sub: 0.2, low_mid: 0.2, high_mid: 0.2, high: 0.15, energy: 0.2, kick_env: 0.1, onset: 0.1, harmonic: 0.7, percussive: 0.3, centroid: 0.4, section_energy: 0.3, chapter_progress: 0, beat_phase: 0, bar_phase: 0 };
         }
         const fps = prof.fps || 10.0;
         const n = prof.energy.length;
-        const pos = Math.max(0, Math.min(n - 1, t * fps));
+        const tClamped = Math.max(0, Math.min(prof.duration_sec || (n / fps), t));
+        const pos = Math.max(0, Math.min(n - 1, tClamped * fps));
         const i0 = Math.floor(pos), i1 = Math.min(n - 1, i0 + 1), f = pos - i0;
         const g = (arr) => (arr && arr.length ? lerp(arr[Math.min(i0, arr.length - 1)], arr[Math.min(i1, arr.length - 1)], f) : 0);
         const beatDur = 60.0 / Math.max(50.0, prof.bpm || 124.0);
+        let chProg = 0.0;
+        const chs = prof.chapters || [];
+        for (let k = 0; k < chs.length; k++) {
+          const c = chs[k];
+          if ((c.t_start <= tClamped && tClamped <= c.t_end) || k === chs.length - 1) {
+            chProg = Math.max(0, Math.min(1, (tClamped - c.t_start) / Math.max(1e-4, c.t_end - c.t_start)));
+            break;
+          }
+        }
         return {
           sub: g(prof.sub), low_mid: g(prof.low_mid), high_mid: g(prof.high_mid), high: g(prof.high),
           energy: g(prof.energy), kick_env: g(prof.kick_env), onset: g(prof.onset),
           harmonic: g(prof.harmonic), percussive: g(prof.percussive), centroid: g(prof.centroid),
           section_energy: g(prof.section_energy),
-          beat_phase: (t / beatDur) % 1.0,
-          bar_phase: (t / (beatDur * 4.0)) % 1.0,
+          chapter_progress: chProg,
+          beat_phase: (tClamped / beatDur) % 1.0,
+          bar_phase: (tClamped / (beatDur * 4.0)) % 1.0,
         };
       }
 
@@ -1774,7 +1785,7 @@ void main() {
         u1("uTime", tSec);
         u1("uSongTime", tSec);
         u1("uSongProgress", Math.min(1, tSec / Math.max(1, dur)));
-        u1("uChapterProgress", ch.chProg);
+        u1("uChapterProgress", Number.isFinite(au.chapter_progress) ? au.chapter_progress : ch.chProg);
         u1("uBeatPhase", au.beat_phase);
         u1("uBarPhase", au.bar_phase);
         u1("uFrame", frameCount);
@@ -1806,9 +1817,11 @@ void main() {
         for (let i = 0; i < 5; i++) u1(`uP${i}`, sliderVals[i]);
       }
 
+      let lastPausedRenderKey = "";
+
       function getCurrentSongTime() {
         const dur = (activeProfile && activeProfile.duration_sec) || (activeProgram && activeProgram.meta.duration_sec) || 180;
-        if (audioEl.src && !audioEl.paused && Number.isFinite(audioEl.currentTime)) return audioEl.currentTime;
+        if (audioEl.src && Number.isFinite(audioEl.currentTime)) return Math.max(0, Math.min(dur, audioEl.currentTime));
         return idlePhase % Math.max(10, dur);
       }
 
@@ -1824,7 +1837,7 @@ void main() {
         const dt = Math.min(0.1, (now - lastFrameMs) / 1000);
         lastFrameMs = now;
         if (!document.body.classList.contains("film-mode")) return;
-        if (audioEl.paused) idlePhase += dt * 1.1;
+        if (!audioEl.src) idlePhase += dt * 1.1;
 
         fpsFrames++;
         if (now - fpsLast > 600) {
@@ -1837,6 +1850,14 @@ void main() {
         const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         const w = Math.max(320, Math.floor(window.innerWidth * dpr));
         const h = Math.max(180, Math.floor(window.innerHeight * dpr));
+        const tSecPreview = getCurrentSongTime();
+        if (audioEl.src && audioEl.paused && frameCount >= 24) {
+          const pKey = `${tSecPreview.toFixed(3)}|${w}x${h}|${sliderVals.map(v => v.toFixed(3)).join(",")}`;
+          if (pKey === lastPausedRenderKey) return;
+          lastPausedRenderKey = pKey;
+        } else {
+          lastPausedRenderKey = "";
+        }
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         ensureFBOs(Math.floor(w * 0.75), Math.floor(h * 0.75), w, h);
         if (!vao) vao = gl.createVertexArray();
@@ -2323,7 +2344,17 @@ void main() {
       // ====================================================================
       // SSE Live Director Stream (/api/v3/upload-and-direct)
       // ====================================================================
+      let activeDirectController = null;
+      let activeDirectSeq = 0;
+
       async function runLiveDirectStream(fetchOpts, label) {
+        if (activeDirectController) {
+          try { activeDirectController.abort(); } catch {}
+        }
+        const controller = new AbortController();
+        activeDirectController = controller;
+        const mySeq = ++activeDirectSeq;
+
         audioEl.pause();
         playBtn.textContent = "PLAY";
         setMode("workbench");
@@ -2370,7 +2401,8 @@ void main() {
         startClock();
 
         try {
-          const resp = await fetch("/api/v3/upload-and-direct", fetchOpts);
+          const resp = await fetch("/api/v3/upload-and-direct", { ...fetchOpts, signal: controller.signal });
+          if (mySeq !== activeDirectSeq) return;
           if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}`);
           const reader = resp.body.getReader();
           const decoder = new TextDecoder();
@@ -2378,12 +2410,17 @@ void main() {
 
           while (true) {
             const { value, done } = await reader.read();
+            if (mySeq !== activeDirectSeq) {
+              try { reader.cancel(); } catch {}
+              return;
+            }
             if (done) break;
             buf += decoder.decode(value, { stream: true });
             const chunks = buf.split("\n\n");
             buf = chunks.pop() || "";
 
             for (const block of chunks) {
+              if (mySeq !== activeDirectSeq) return;
               if (!block.trim()) continue;
               let evName = "message";
               const dataLines = [];
@@ -2398,11 +2435,15 @@ void main() {
             }
           }
         } catch (err) {
+          if (mySeq !== activeDirectSeq || (err && err.name === "AbortError")) return;
           statusSq.className = "status-sq";
           statusBanner.textContent = `ERROR: ${err.message || err}`;
         } finally {
-          stopClock();
-          standbyBtn.disabled = false;
+          if (mySeq === activeDirectSeq) {
+            if (activeDirectController === controller) activeDirectController = null;
+            stopClock();
+            standbyBtn.disabled = false;
+          }
         }
       }
 
