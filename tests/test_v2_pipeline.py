@@ -103,7 +103,7 @@ def test_v2_ast_gate_and_anti_sandbagging_cpu(tmp_path: Path) -> None:
     assert not gate_bad.passed
     assert any("uP2" in r for r in gate_bad.reasons)
 
-    # Anti-sandbagging invariant: Turn-1 drop cannot yield unbounded Turn-2 refinement bonus
+    # Anti-sandbagging invariant: Turn-1 degradation must strictly lower total reward
     synth_res = V2SandboxResult(
         ok=True,
         telemetry=V2VisualTelemetry(
@@ -118,11 +118,24 @@ def test_v2_ast_gate_and_anti_sandbagging_cpu(tmp_path: Path) -> None:
     r_sandbag = compute_v2_reward(
         synth_res, macro_aesthetic_score=0.80, story_judge_score=0.80, turn1_quality_no_judge=0.0, is_turn2=True
     )
+    r_none_t1 = compute_v2_reward(
+        synth_res, macro_aesthetic_score=0.80, story_judge_score=0.80, turn1_quality_no_judge=None, is_turn2=True
+    )
     r_clean = compute_v2_reward(
         synth_res, macro_aesthetic_score=0.80, story_judge_score=0.80, turn1_quality_no_judge=q, is_turn2=True
     )
     assert r_sandbag.r_refine <= 0.08
     assert r_clean.r_refine == 0.0
+    assert r_clean.total > r_sandbag.total
+    assert r_none_t1.total == r_sandbag.total
+
+    # Short audio clips (4s and 10s, >= 2.5s floor) must segment into >=3 valid chapters without ValidationError
+    for dur in (4.0, 10.0):
+        short_wav = _make_synthetic_techno_song(tmp_path / f"short_{int(dur)}s.wav", duration_sec=dur)
+        short_prof = analyze_full_song(short_wav, out_dir=tmp_path / f"an_{int(dur)}", song_id=f"s_{int(dur)}", export_slices=False)
+        assert 3 <= len(short_prof.chapters) <= 7
+        assert short_prof.chapters[0].t_start == 0.0
+        assert abs(short_prof.chapters[-1].t_end - short_prof.duration_sec) < 0.25
 
 
 @pytest.mark.gpu

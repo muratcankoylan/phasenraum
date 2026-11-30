@@ -28,9 +28,9 @@ def compute_v2_reward(
 ) -> V2RewardBreakdown:
     """Compute final RL reward for a PHASENRAUM v2 SongVisualProgram rollout.
 
-    Anti-sandbagging invariant: `r_refine` compares Turn 2 against Turn 1 on the exact
-    same judge-free objective (`r_macro_aesthetic + r_micro_sync + r_macro_arc + r_continuity`),
-    capped so intentional Turn-1 degradation is strictly suboptimal.
+    Anti-sandbagging invariant: `r_refine` records matched judge-free Turn-1 -> Turn-2
+    improvement as a diagnostic metric, while `total` blends 10% Turn-1 judge-free quality
+    with 90% Turn-2 core so total reward is strictly non-decreasing in both Turn 1 and Turn 2.
     """
     if not res.ok or res.telemetry is None:
         return V2RewardBreakdown(gate=0.0, total=0.0)
@@ -63,16 +63,21 @@ def compute_v2_reward(
     )
 
     r_refine = 0.0
-    if is_turn2 and turn1_quality_no_judge is not None:
-        t1_q = _finite_01(turn1_quality_no_judge)
+    if is_turn2:
+        t1_q = _finite_01(turn1_quality_no_judge) if turn1_quality_no_judge is not None else 0.0
         delta = max(0.0, core_no_judge - t1_q)
         r_refine = min(0.08, delta * 0.25)
+        # Strict monotonicity in both Turn-1 quality and Turn-2 core prevents sandbagging,
+        # including deliberate Turn-1 parse/malformed failures where turn1_quality_no_judge is None.
+        blended = 0.10 * t1_q + 0.90 * core
+    else:
+        blended = core
 
     # Compact GLSL bonus (penalize bloated >140-line shaders gently)
     glsl_lines = res.ast_gate.glsl_lines if res.ast_gate else 60
     compact_mult = 1.0 if glsl_lines <= 135 else max(0.85, 1.0 - (glsl_lines - 135) * 0.003)
 
-    total = max(0.0, min(1.0, (core + r_refine) * div * compact_mult))
+    total = max(0.0, min(1.0, blended * div * compact_mult))
     return V2RewardBreakdown(
         gate=1.0,
         r_macro_aesthetic=round(r_aes, 4),

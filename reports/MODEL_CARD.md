@@ -27,7 +27,7 @@ Given a full-length audio track's visual-acoustic score sheet (full Log-Mel spec
   3. **Acoustic Alignment (`r_micro_sync`, `r_macro_arc`)**: 15 FPS drop-window motion flux correlation against kick/sub/onset envelopes verified under silent and swapped-audio counterfactuals, plus 6-chapter visual-energy vs audio-energy correlation.
   4. **Continuity & Editability (`r_continuity`, `r_param_edit`)**: Strobe rejection, non-flat spatial variance, and parameter perturbation L1 response.
   5. **Pairwise Audio+Vision Story Judge (`r_story_judge`)**: Position-debiased AB/BA evaluation via `thinkingmachines/Inkling-Small` over rendered 6-chapter contact sheets and 3 representative 6-second WAV slices (`intro`, `drop`, `breakdown`) vs hand-crafted gold programs.
-  6. **Anti-Sandbagging & Anti-Collapse**: Capped Turn-1-to-Turn-2 refinement bonus (`<=0.08`) and rolling AST-shingle Jaccard archive diversity multiplier.
+  6. **Anti-Sandbagging & Anti-Collapse**: Rolling AST-shingle Jaccard archive diversity multiplier and Turn-1/Turn-2 quality blend (`0.10 * t1_q + 0.90 * core` with diagnostic `r_refine <= 0.08`; R1/R2 checkpoints logged historical additive `r_refine`, tightened to monotonic blending post-review).
 
 ### v2 Inference Quickstart
 

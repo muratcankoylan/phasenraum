@@ -160,12 +160,15 @@ def _segment_chapters(
 
         bounds = [0.0] + [round(float(p) / fps, 2) for p in peaks] + [round(float(duration_sec), 2)]
 
-    # Deduplicate any degenerate micro-segments
+    # Deduplicate any degenerate micro-segments while preserving >=3 chapters on short clips (>=2.5s)
+    min_seg = max(0.4, min(3.5, duration_sec * 0.18)) if duration_sec < 24.0 else max(3.5, duration_sec * 0.05)
     clean_bounds = [bounds[0]]
     for b in bounds[1:-1]:
-        if b - clean_bounds[-1] >= max(3.5, duration_sec * 0.05) and (bounds[-1] - b) >= max(3.5, duration_sec * 0.05):
+        if b - clean_bounds[-1] >= min_seg and (bounds[-1] - b) >= min_seg:
             clean_bounds.append(b)
     clean_bounds.append(bounds[-1])
+    if len(clean_bounds) < 4:
+        clean_bounds = [round(float(x), 3) for x in np.linspace(0.0, float(duration_sec), 5)]
 
     raw_stats: list[dict[str, float]] = []
     for i in range(len(clean_bounds) - 1):

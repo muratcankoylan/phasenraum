@@ -250,6 +250,7 @@ class V2SongStoryEnv(Env):
         malformed: bool = False,
         parse_error: bool = False,
     ):
+        self.turn1_quality_no_judge = 0.0
         self.history.append(assistant_msg)
         self.history.append(
             {
@@ -275,6 +276,7 @@ class V2SongStoryEnv(Env):
                 "malformed": 1.0 if malformed else 0.0,
                 "parse_error": 1.0 if parse_error else 0.0,
                 "turn1_ok": 0.0,
+                "turn1_quality": 0.0,
             },
         )
 
