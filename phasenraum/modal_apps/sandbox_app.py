@@ -44,6 +44,7 @@ sandbox_image = (
     .add_local_python_source("phasenraum")
     .add_local_dir("phasenraum/runtime", remote_path="/root/phasenraum/runtime")
     .add_local_dir("phasenraum/v2", remote_path="/root/phasenraum/v2")
+    .add_local_dir("phasenraum/v3", remote_path="/root/phasenraum/v3")
 )
 
 data_vol = modal.Volume.from_name("phasenraum-data", create_if_missing=True)
@@ -71,17 +72,37 @@ class SandboxWorker:
     def startup(self) -> None:
         from phasenraum.runtime.gpu_renderer import HeadlessShaderRenderer
         from phasenraum.v2.renderer import V2MacroFluidRenderer
+        from phasenraum.v3.renderer import V3MultiPassRenderer
 
         self.renderer = HeadlessShaderRenderer(width=256, height=256)
         self.v2_renderer = V2MacroFluidRenderer(width=384, height=216, backend="egl")
+        self.v3_renderer = V3MultiPassRenderer(width=384, height=216, backend="egl")
         self.gl_renderer_name = self.renderer.renderer_info
 
     @modal.exit()
     def teardown(self) -> None:
-        for attr in ("renderer", "v2_renderer"):
+        for attr in ("renderer", "v2_renderer", "v3_renderer"):
             obj = getattr(self, attr, None)
             if obj is not None:
                 obj.release()
+
+    def _ensure_healthy_v3_renderer(self) -> None:
+        from phasenraum.v3.renderer import V3MultiPassRenderer
+
+        r3 = getattr(self, "v3_renderer", None)
+        if r3 is None:
+            self.v3_renderer = V3MultiPassRenderer(width=384, height=216, backend="egl")
+            return
+        try:
+            err = r3.ctx.error
+        except Exception:
+            err = "GL_CONTEXT_LOST"
+        if err != "GL_NO_ERROR":
+            try:
+                r3.release()
+            except Exception:
+                pass
+            self.v3_renderer = V3MultiPassRenderer(width=384, height=216, backend="egl")
 
     def _ensure_healthy_v2_renderer(self) -> None:
         from phasenraum.v2.renderer import V2MacroFluidRenderer
@@ -238,6 +259,53 @@ class SandboxWorker:
             result_dump["chapter_keyframe_paths"] = []
 
             self._ensure_healthy_v2_renderer()
+            payload: dict[str, Any] = {
+                "result": result_dump,
+                "gl_renderer": self.gl_renderer_name,
+            }
+            if media_payload is not None:
+                payload["media"] = media_payload
+            return payload
+
+    @modal.method()
+    def evaluate_v3_program(
+        self,
+        program_dict: dict[str, Any],
+        profile_dict: dict[str, Any],
+        return_media: bool = True,
+    ) -> dict[str, Any]:
+        """Hardware EGL GPU evaluation for PHASENRAUM v3 2-pass multi-style programs."""
+        from phasenraum.v3.renderer import evaluate_v3_program_locally
+        from phasenraum.v3.schema import V3SongProfile, V3VisualProgram
+
+        self._ensure_healthy_v3_renderer()
+        prog = V3VisualProgram.model_validate(program_dict)
+        profile = V3SongProfile.model_validate(profile_dict)
+        with tempfile.TemporaryDirectory(prefix="pr_v3_modal_") as tmp:
+            tmp_path = Path(tmp)
+            res = evaluate_v3_program_locally(
+                prog=prog,
+                profile=profile,
+                out_dir=tmp_path / "out",
+                renderer=self.v3_renderer,
+            )
+            media_payload = None
+            if return_media:
+                media_payload = {
+                    "arc_sheet_b64": _b64_file(res.arc_sheet_png_path),
+                    "motion_strip_b64": _b64_file(res.motion_strip_png_path),
+                    "diagnostic_plot_b64": _b64_file(res.diagnostic_png_path),
+                    "chapter_keyframes_b64": [
+                        b for kp in res.chapter_keyframe_paths if (b := _b64_file(kp)) is not None
+                    ],
+                }
+            result_dump = res.model_dump()
+            result_dump["arc_sheet_png_path"] = None
+            result_dump["motion_strip_png_path"] = None
+            result_dump["diagnostic_png_path"] = None
+            result_dump["chapter_keyframe_paths"] = []
+
+            self._ensure_healthy_v3_renderer()
             payload: dict[str, Any] = {
                 "result": result_dump,
                 "gl_renderer": self.gl_renderer_name,
