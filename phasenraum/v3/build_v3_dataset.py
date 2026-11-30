@@ -711,13 +711,35 @@ def _download_one_ia_track(doc: dict[str, Any], raw_dir: Path) -> dict[str, Any]
     }
 
 
+def _has_verified_song_artifacts(prof: V3SongProfile, sdir: Path, *, require_clips: bool = False) -> bool:
+    """Check score sheet and optional audio slices using actual paths emitted by `analyze_v3_song`."""
+    sheet_candidates = [
+        Path(prof.score_sheet_png_path) if prof.score_sheet_png_path else None,
+        sdir / f"{prof.song_id}_score_sheet.png",
+        sdir / "score_sheet.png",
+    ]
+    if not any(p is not None and p.exists() for p in sheet_candidates):
+        return False
+    if require_clips:
+        clip_candidates = [Path(p) for p in (prof.representative_clips or {}).values() if p]
+        clip_candidates.extend(
+            [
+                sdir / "slices" / f"{prof.song_id}_drop.wav",
+                sdir / "clip_drop.wav",
+            ]
+        )
+        if not any(p.exists() for p in clip_candidates):
+            return False
+    return True
+
+
 def _analyze_one_track(item: dict[str, Any], songs_dir: Path) -> dict[str, Any] | None:
     sdir = songs_dir / item["song_id"]
     prof_path = sdir / "profile.json"
-    if prof_path.exists() and (sdir / "score_sheet.png").exists() and (sdir / "clip_drop.wav").exists():
+    if prof_path.exists():
         try:
             prof = V3SongProfile.model_validate_json(prof_path.read_text())
-            if 85.0 <= prof.duration_sec <= 480.0:
+            if 85.0 <= prof.duration_sec <= 480.0 and _has_verified_song_artifacts(prof, sdir, require_clips=True):
                 return {**item, "profile_path": str(prof_path), "duration_sec": prof.duration_sec, "bpm": prof.bpm}
         except Exception:
             pass
@@ -764,7 +786,7 @@ def build_multi_genre_corpus(
                 prof = V3SongProfile.model_validate_json(p_path.read_text())
                 if not (85.0 <= prof.duration_sec <= 480.0):
                     continue
-                if not (p_path.parent / "score_sheet.png").exists():
+                if not _has_verified_song_artifacts(prof, p_path.parent, require_clips=False):
                     continue
                 an = _norm_artist(prof.artist)
                 ident = prof.source_url.rstrip("/").split("/")[-1] if prof.source_url else prof.song_id

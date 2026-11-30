@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import concurrent.futures
 import dataclasses
 import json
 import math
@@ -108,8 +109,17 @@ class V3RuntimeBackend:
         self._modal_sandbox = None
         self._modal_scorer = None
         self._local_renderer = None
+        # EGL/OpenGL contexts are thread-bound: pin local ModernGL calls to one dedicated worker thread.
+        self._local_gl_executor: concurrent.futures.ThreadPoolExecutor | None = None
         self._local_scorer = None
         self._judge = V3StoryJudge() if use_judge else None
+
+    def _get_local_gl_executor(self) -> concurrent.futures.ThreadPoolExecutor:
+        if self._local_gl_executor is None:
+            self._local_gl_executor = concurrent.futures.ThreadPoolExecutor(
+                max_workers=1, thread_name_prefix="phasenraum-v3-gl"
+            )
+        return self._local_gl_executor
 
     def _ensure_modal(self) -> None:
         if self._modal_sandbox is None:
@@ -157,7 +167,8 @@ class V3RuntimeBackend:
                         }
                         return res, media
 
-                return await asyncio.to_thread(_run_local)
+                loop = asyncio.get_running_loop()
+                return await loop.run_in_executor(self._get_local_gl_executor(), _run_local)
 
     async def score_visual_craft(
         self, chapter_keyframes_b64: list[str], style_id: str
