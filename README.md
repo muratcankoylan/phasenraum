@@ -74,6 +74,14 @@ cp .env.example .env
 ```bash
 uv run python scripts/serve_player.py --host 127.0.0.1 --port 8090
 # Open http://127.0.0.1:8090
+# Health probe: http://127.0.0.1:8090/healthz
+```
+
+Or build and run the production Docker container:
+
+```bash
+docker build -t phasenraum:2.0.0 .
+docker run --rm -p 8080:8080 --env-file .env phasenraum:2.0.0
 ```
 
 Supported runtime environment variables:
