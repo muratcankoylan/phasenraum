@@ -28,19 +28,23 @@ jobs:
         run: |
           python3 -c '
           import pathlib, re, subprocess, tempfile
-          html = pathlib.Path("player/index.html").read_text(encoding="utf-8")
-          ids = set(re.findall(r"id=\"([^\"]+)\"", html))
-          refs = set(re.findall(r"getElementById\(\"([^\"]+)\"\)", html))
-          missing = refs - ids
-          assert not missing, f"Missing DOM IDs: {missing}"
-          m = re.search(r"<script>\s*([\s\S]*?)\s*</script>", html)
-          assert m, "Missing inline script in player/index.html"
-          with tempfile.NamedTemporaryFile(suffix=".js", mode="w", delete=False) as tf:
-              tf.write(m.group(1))
-              js_path = tf.name
-          r = subprocess.run(["node", "--check", js_path], capture_output=True, text=True)
-          assert r.returncode == 0, r.stderr
-          print(f"Studio HTML/JS verified ({len(refs)} DOM refs)")
+          for page in ("player/index.html", "player/v3.html"):
+              p = pathlib.Path(page)
+              if not p.exists():
+                  continue
+              html = p.read_text(encoding="utf-8")
+              ids = set(re.findall(r"id=\"([^\"]+)\"", html))
+              refs = set(re.findall(r"getElementById\(\"([^\"]+)\"", html))
+              missing = refs - ids
+              assert not missing, f"{page}: Missing DOM IDs: {missing}"
+              m = re.search(r"<script>\s*([\s\S]*?)\s*</script>", html)
+              assert m, f"Missing inline script in {page}"
+              with tempfile.NamedTemporaryFile(suffix=".js", mode="w", delete=False) as tf:
+                  tf.write(m.group(1))
+                  js_path = tf.name
+              r = subprocess.run(["node", "--check", js_path], capture_output=True, text=True)
+              assert r.returncode == 0, f"{page}: {r.stderr}"
+              print(f"{page} verified ({len(refs)} DOM refs)")
           '
 
       - name: Run unit tests (non-GPU)
