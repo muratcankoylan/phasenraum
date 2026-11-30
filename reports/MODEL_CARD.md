@@ -12,8 +12,8 @@ Given dark underground visual style reference images and optional techno audio t
 |---|---|---|
 | **Primary Release Sampler (`rl_final`, step 24)** | `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/final` | Best zero-shot `coupled_av` pass rate (`62.5%` n=16 / `66.7%` combined vs `25.0%` base), highest CLAP (`0.8842`), audio DSP (`0.4240`), and n=16 reward (`0.3668`). |
 | **Primary Release Training State (`rl_final`, step 24)** | `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/weights/final` | Resume RL or continue training with lower LR / larger group budgets. |
-| **Alternative Sampler (`rl_step8`, step 8)** | `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/000008` | Early RL checkpoint with peak single-turn visual contrast on `n=8` (`style_contrast=0.4877`, `r_aesthetic=0.3487` on `n=16`). |
-| **Alternative Sampler (`rl_step16`, step 16)** | `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/000016` | Mid-run checkpoint (`vlm_vis_win=0.250` on `industrial_slag_fracture`). |
+| **Alternative Sampler (`rl_step8`, step 8)** | `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/000008` | Early RL checkpoint with peak 2-turn visual contrast on `n=8` (`style_contrast=0.4877`, `r_aesthetic=0.3487` on `n=16`). |
+| **Alternative Sampler (`rl_step16`, step 16)** | `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/000016` | Mid-run checkpoint (train `n=8` `mean_vlm_vis_win=0.050`; `0.250` on 1/2 passing `industrial_slag_fracture` prompts, style mean `0.125`, `order_agreement=0.5`). |
 | **SFT Ablation Sampler (`sft_v1`, do not deploy)** | `tinker://b2f24ce0-f61c-5c39-8216-8629464b80b9:train:0/sampler_weights/phasenraum-mini-sft-v1` | Archived negative-result ablation demonstrating gate-only rejection-sampled SFT collapse. |
 
 ## Architecture and Training Details
@@ -22,7 +22,7 @@ Given dark underground visual style reference images and optional techno audio t
 - **Adapter**: LoRA `rank=32`.
 - **RL Algorithm**: Multi-turn asynchronous `stable_reinforce` (`groups_per_batch=6`, `group_size=8`, `sampling_steps_ahead=1`, `lr=4.32e-5`, `24` optimizer steps, `15.50M` trained tokens, `$17.77` total Tinker spend).
 - **Reward Stack**:
-  1. **Hard Gate**: Static AST & allowlist gate (<=190 lines, constant loop bounds <=64, zero `while` loops, no oversized arrays, all declared `p*` parameters used), Node `vm` isolated DSP execution (finite Float32, RMS/crest/spectral flatness/beat/bar-evolution health), ModernGL hardware EGL WebGL2 compilation, counterfactual audio reactivity (`silent_audio` + `swapped_audio` L1 diffs), and parameter perturbation verification.
+  1. **Hard Gate**: Static AST & allowlist gate (<=240 lines hard cap with soft compactness penalty above 190 lines, constant loop bounds <=128 in `audio_dsp` and <=64 in `visual_shader`, zero `while` loops, no oversized arrays, all declared `p*` parameters used), Node `vm` isolated DSP execution (finite Float32, RMS/crest/spectral flatness/beat/bar-evolution health), ModernGL hardware EGL WebGL2 compilation, counterfactual audio reactivity (`silent_audio` + `swapped_audio` L1 diffs), and parameter perturbation verification.
   2. **Contrastive Visual Style (`r_style_contrast`)**: 2176-d fused `timm/vit_large_patch16_dinov3.lvd1689m` (FP32) + `google/siglip2-so400m-patch14-384` (BF16) cosine margin against training style centroids (strictly excluding holdout centroids during training).
   3. **Dark Techno Aesthetic (`r_aesthetic`)**: Zero-shot SigLIP2 preference margin over dark architectural contrast vs generic neon/flat frames.
   4. **Audio Alignment (`clap_score`)**: `laion/clap-htsat-unfused` subgenre prompt scoring.

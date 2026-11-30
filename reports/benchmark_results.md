@@ -29,7 +29,7 @@ At `effort=0.2`, the base model failed to self-repair on Turn 2 (0 percentage po
 
 ## 3. Stage 1 Negative Finding: Gate-Only Rejection-Sampled SFT Collapse
 
-We synthesized 26 verified 2-turn multimodal trajectories across all 8 train styles using `thinkingmachines/Inkling-Small` (`mean_sync=0.673`, `mean_dsp=0.903`, `0` duplicates, `0` reference-pool shaders included) and trained a LoRA SFT warm-start (`rank=32`, `epochs=3`, `batch_size=4`, `lr=3.24e-4`, failed Turn 1 masked via `TrainOnWhat.CUSTOMIZED`, `train_mean_nll: 0.4210 -> 0.1679`).
+We synthesized 26 verified 2-turn multimodal trajectories across all 8 train styles using `thinkingmachines/Inkling-Small` (`mean_sync=0.673`, `mean_dsp=0.903`, `0` duplicates, `0` reference-pool shaders included) and trained a LoRA SFT warm-start (`rank=32`, `epochs=3`, `batch_size=4`, `lr=3.24e-4`, failed Turn 1 masked via `TrainOnWhat.CUSTOMIZED`, epoch mean NLL: `0.3377 -> 0.2572 -> 0.1953`, min step NLL `0.1233`).
 
 Evaluating `phasenraum-mini-sft-v1` on strict zero-shot holdouts (`n=8`) exposed severe **visual minimalism collapse**:
 
@@ -101,7 +101,7 @@ Across all 24 strict zero-shot holdout evaluations (`n=8` + `n=16` combined), **
 | Base `Inkling-2-Mini` | `0.625` | `0.0625` | `0.2569` | `0.1874` | `+0.0157` | `0.000` |
 | Gate-Only SFT v1 (ablation) | `0.250` | `0.0000` | `0.0667` | `0.0352` | `-0.0091` | `0.000` |
 | RL Step 8 (`000008`) | `0.625` | `0.1250` | `0.2211` | `0.0907` | `-0.0131` | `0.000` |
-| RL Step 16 (`000016`) | `0.625` | `0.0000` | `0.2606` | `0.1925` | `+0.0252` | **`0.050`** (0.250 on `industrial_slag_fracture`) |
+| RL Step 16 (`000016`) | `0.625` | `0.0000` | `0.2606` | `0.1925` | `+0.0252` | **`0.050`** (`0.250` on 1/2 passing `industrial_slag_fracture` prompts, `order_agreement=0.5`) |
 | RL Final (`000024`) | `0.500` | `0.0000` | `0.2310` | **`0.2216`** | **`+0.0482`** | `0.000` |
 
 ## 7. Visual Progression Gallery (Strict Zero-Shot Holdouts)

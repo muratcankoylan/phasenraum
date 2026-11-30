@@ -150,27 +150,88 @@ def test_update_audio_manifest_deduplicates_by_clip_id(tmp_path: Path):
     assert saved["ia_dub_01"]["bpm"] == 130.0
 
 
-def test_player_presets_and_html_hardening():
+def test_player_presets_and_html_hardening(tmp_path: Path):
+    import importlib.util
+    import re
+
+    from phasenraum.runtime.gpu_renderer import run_audio_worker
     from phasenraum.schema import SynaesthesiaArtifact
     from phasenraum.scorers.ast_gate import check_ast_gate
 
-    presets_path = Path("player/presets.js")
+    repo_root = Path(__file__).resolve().parent.parent
+    spec = importlib.util.spec_from_file_location(
+        "build_player_presets", repo_root / "scripts" / "build_player_presets.py"
+    )
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    presets_path = repo_root / "player" / "presets.js"
     assert presets_path.exists()
-    text = presets_path.read_text(encoding="utf-8")
-    for style_id in get_gold_artifacts():
-        assert f'"{style_id}"' in text
+    actual_text = presets_path.read_text(encoding="utf-8")
+    expected_text, gold_count, rl_count = mod.build_presets_source(repo_root)
+    assert gold_count == len(get_gold_artifacts())
+    assert rl_count >= 2
+    assert actual_text == expected_text, "player/presets.js drifted from scripts/build_player_presets.py"
 
-    showcase_files = sorted(Path("reports/showcase").glob("*.json"))
-    assert len(showcase_files) >= 2
-    for fp in showcase_files:
-        art = SynaesthesiaArtifact.model_validate_json(fp.read_text(encoding="utf-8"))
-        gate = check_ast_gate(art)
-        assert gate.passed, f"Showcase artifact {fp.name} failed AST gate: {gate.reasons}"
-        assert f'"{fp.stem}"' in text
-
-    html = Path("player/index.html").read_text(encoding="utf-8")
+    html = (repo_root / "player" / "index.html").read_text(encoding="utf-8")
     assert "trackList.innerHTML" not in html
     assert "row.innerHTML" not in html
     assert "isPermissiveCcUrl" in html
     assert "DSP_BANNED_RE" in html
     assert "URL.revokeObjectURL(activeObjectUrl)" in html
+
+    m_re = re.search(r"const DSP_BANNED_RE\s*=\s*/([^/]+)/;", html)
+    assert m_re is not None
+    html_dsp_banned = re.compile(m_re.group(1))
+
+    showcase_files = sorted((repo_root / "reports" / "showcase").glob("*.json"))
+    assert len(showcase_files) == rl_count
+    for fp in showcase_files:
+        art = SynaesthesiaArtifact.model_validate_json(fp.read_text(encoding="utf-8"))
+        gate = check_ast_gate(art)
+        assert gate.passed, f"Showcase artifact {fp.name} failed AST gate: {gate.reasons}"
+        if art.audio_dsp:
+            assert html_dsp_banned.search(art.audio_dsp) is None
+            dsp_res = run_audio_worker(
+                {
+                    "command": "synth",
+                    "audio_dsp": art.audio_dsp,
+                    "params": {p.name: p.default for p in art.params},
+                    "duration_sec": 1.0,
+                },
+                timeout_sec=10.0,
+            )
+            assert dsp_res["ok"], f"Showcase DSP {fp.name} failed runtime: {dsp_res.get('error')}"
+
+    # Verify load_rl_showcase_presets rejects AST failures, DSP_BANNED_RE violations, and key collisions.
+    bad_root = tmp_path / "bad_repo"
+    (bad_root / "reports" / "showcase").mkdir(parents=True)
+    good_art = SynaesthesiaArtifact.model_validate_json(showcase_files[0].read_text(encoding="utf-8"))
+    bad_art = good_art.model_copy(update={"audio_dsp": "function init(sr, P, H){return {};} function sample(){eval('1'); return [0,0,0,0,0,0];}"})
+    (bad_root / "reports" / "showcase" / "bad_eval.json").write_text(
+        bad_art.model_dump_json(), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="failed AST gate"):
+        mod.load_rl_showcase_presets(bad_root)
+
+    # Collision check with reserved gold keys
+    coll_root = tmp_path / "coll_repo"
+    (coll_root / "reports" / "showcase").mkdir(parents=True)
+    first_gold = next(iter(get_gold_artifacts().keys()))
+    (coll_root / "reports" / "showcase" / f"{first_gold}.json").write_text(
+        good_art.model_dump_json(), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="collision"):
+        mod.load_rl_showcase_presets(coll_root, reserved_keys={first_gold})
+
+    # Browser DSP_BANNED_RE comment-only violation (passes AST comment-stripper but fails player/index.html)
+    comment_root = tmp_path / "comment_repo"
+    (comment_root / "reports" / "showcase").mkdir(parents=True)
+    assert good_art.audio_dsp is not None
+    comment_art = good_art.model_copy(update={"audio_dsp": "// uses process\n" + good_art.audio_dsp})
+    (comment_root / "reports" / "showcase" / "comment_ban.json").write_text(
+        comment_art.model_dump_json(), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="DSP_BANNED_RE"):
+        mod.load_rl_showcase_presets(comment_root)
