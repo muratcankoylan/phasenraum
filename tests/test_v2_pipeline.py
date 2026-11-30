@@ -252,12 +252,17 @@ def test_v2_studio_server_http_endpoints(tmp_path: Path) -> None:
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
     try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=5) as resp:
+            assert resp.status == 200
+            hz = json.loads(resp.read().decode("utf-8"))
+            assert hz["ok"] is True and hz["version"] == "v2" and hz["release"] == "2.0.0"
+
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/v2/health", timeout=5) as resp:
             assert resp.status == 200
             assert resp.headers.get("X-Content-Type-Options") == "nosniff"
             assert resp.headers.get("X-Frame-Options") == "SAMEORIGIN"
             h = json.loads(resp.read().decode("utf-8"))
-            assert h["ok"] is True and h["version"] == "v2"
+            assert h["ok"] is True and h["version"] == "v2" and h["release"] == "2.0.0"
 
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/v2/demos", timeout=5) as resp:
             assert resp.status == 200

@@ -25,6 +25,7 @@ import mimetypes
 import os
 import re
 import shutil
+import signal
 import tempfile
 import threading
 import time
@@ -62,10 +63,11 @@ V2_REF_SHEET_PATH = (
     if (V2_DATA_ROOT / "macro_fluid_ref_sheet.png").exists()
     else V2_BUNDLED_REF_SHEET_PATH
 )
+_JOBS_DIR_ENV = (os.environ.get("PHASENRAUM_STUDIO_JOBS_DIR") or "").strip()
 STUDIO_JOBS_ROOT = Path(
-    os.environ.get("PHASENRAUM_STUDIO_JOBS_DIR", str(Path(tempfile.gettempdir()) / "phasenraum_v2_studio_jobs"))
+    _JOBS_DIR_ENV if _JOBS_DIR_ENV else str(Path(tempfile.gettempdir()) / "phasenraum_v2_studio_jobs")
 )
-MAX_RETAINED_JOBS = max(1, int(os.environ.get("PHASENRAUM_STUDIO_MAX_JOBS", "12")))
+MAX_RETAINED_JOBS = max(1, int((os.environ.get("PHASENRAUM_STUDIO_MAX_JOBS") or "12").strip() or "12"))
 
 DEFAULT_MODEL_NAME = "thinkingmachines/Inkling-2-Mini"
 # Best verified multi-objective holdout checkpoint (8-ep holdout: total=0.5801, micro_sync=0.5075,
@@ -638,11 +640,23 @@ def make_handler(engine: V2StudioEngine):
                 )
                 return
 
+            if path == "/healthz":
+                self._send_json(
+                    {
+                        "ok": True,
+                        "version": "v2",
+                        "release": "2.0.0",
+                        "live_tinker": engine.tinker_available(),
+                    }
+                )
+                return
+
             if path == "/api/v2/health":
                 self._send_json(
                     {
                         "ok": True,
                         "version": "v2",
+                        "release": "2.0.0",
                         "live_tinker": engine.tinker_available(),
                         "model": engine.model_name,
                         "checkpoint": engine.active_checkpoint_label(),
@@ -821,8 +835,8 @@ def make_handler(engine: V2StudioEngine):
 def main() -> None:
     load_project_env()
     parser = argparse.ArgumentParser(description="PHASENRAUM v2 Full-Song MP3-to-Macro-Fluid Live Studio Server")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--host", default=os.environ.get("HOST") or "127.0.0.1")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT") or "8080"))
     parser.add_argument("--model-name", default=DEFAULT_MODEL_NAME)
     parser.add_argument("--sampler-uri", default=None, help="Explicit Tinker v2 RL sampler_weights URI")
     parser.add_argument("--effort", type=float, default=0.7)
@@ -834,6 +848,12 @@ def main() -> None:
         effort=args.effort,
     )
     server = ThreadingHTTPServer((args.host, args.port), make_handler(engine))
+
+    def _handle_sigterm(_signum: int, _frame: Any) -> None:
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, _handle_sigterm)
+
     print(f"PHASENRAUM v2 Studio running at http://{args.host}:{args.port}", flush=True)
     print(f"  Live Tinker API : {'ENABLED' if engine.tinker_available() else 'LOCAL GOLD FALLBACK'}", flush=True)
     print(f"  Active Model    : {engine.active_checkpoint_label()}", flush=True)
@@ -843,6 +863,8 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\nShutting down PHASENRAUM v2 Studio.")
         server.shutdown()
+    finally:
+        server.server_close()
 
 
 if __name__ == "__main__":
