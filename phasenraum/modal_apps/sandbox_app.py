@@ -43,6 +43,7 @@ sandbox_image = (
     .env({"PHASENRAUM_GL_BACKEND": "egl"})
     .add_local_python_source("phasenraum")
     .add_local_dir("phasenraum/runtime", remote_path="/root/phasenraum/runtime")
+    .add_local_dir("phasenraum/v2", remote_path="/root/phasenraum/v2")
 )
 
 data_vol = modal.Volume.from_name("phasenraum-data", create_if_missing=True)
@@ -69,15 +70,36 @@ class SandboxWorker:
     @modal.enter()
     def startup(self) -> None:
         from phasenraum.runtime.gpu_renderer import HeadlessShaderRenderer
+        from phasenraum.v2.renderer import V2MacroFluidRenderer
 
         self.renderer = HeadlessShaderRenderer(width=256, height=256)
+        self.v2_renderer = V2MacroFluidRenderer(width=384, height=216, backend="egl")
         self.gl_renderer_name = self.renderer.renderer_info
 
     @modal.exit()
     def teardown(self) -> None:
-        renderer = getattr(self, "renderer", None)
-        if renderer is not None:
-            renderer.release()
+        for attr in ("renderer", "v2_renderer"):
+            obj = getattr(self, attr, None)
+            if obj is not None:
+                obj.release()
+
+    def _ensure_healthy_v2_renderer(self) -> None:
+        from phasenraum.v2.renderer import V2MacroFluidRenderer
+
+        r2 = getattr(self, "v2_renderer", None)
+        if r2 is None:
+            self.v2_renderer = V2MacroFluidRenderer(width=384, height=216, backend="egl")
+            return
+        try:
+            err = r2.ctx.error
+        except Exception:
+            err = "GL_CONTEXT_LOST"
+        if err != "GL_NO_ERROR":
+            try:
+                r2.release()
+            except Exception:
+                pass
+            self.v2_renderer = V2MacroFluidRenderer(width=384, height=216, backend="egl")
 
     def _ensure_healthy_renderer(self) -> None:
         from phasenraum.runtime.gpu_renderer import HeadlessShaderRenderer
@@ -171,6 +193,51 @@ class SandboxWorker:
             # Verify EGL context health after untrusted shader execution
             self._ensure_healthy_renderer()
 
+            payload: dict[str, Any] = {
+                "result": result_dump,
+                "gl_renderer": self.gl_renderer_name,
+            }
+            if media_payload is not None:
+                payload["media"] = media_payload
+            return payload
+
+    @modal.method()
+    def evaluate_v2_program(
+        self,
+        program_dict: dict[str, Any],
+        profile_dict: dict[str, Any],
+        return_media: bool = True,
+    ) -> dict[str, Any]:
+        """Hardware EGL GPU evaluation for PHASENRAUM v2 full-song macro-fluid programs."""
+        from phasenraum.v2.renderer import evaluate_v2_program_locally
+        from phasenraum.v2.schema import SongAudioProfile, SongVisualProgram
+
+        self._ensure_healthy_v2_renderer()
+        prog = SongVisualProgram.model_validate(program_dict)
+        profile = SongAudioProfile.model_validate(profile_dict)
+        with tempfile.TemporaryDirectory(prefix="pr_v2_modal_") as tmp:
+            tmp_path = Path(tmp)
+            res = evaluate_v2_program_locally(
+                prog=prog,
+                profile=profile,
+                out_dir=tmp_path / "out",
+                renderer=self.v2_renderer,
+            )
+            media_payload = None
+            if return_media:
+                media_payload = {
+                    "arc_sheet_b64": _b64_file(res.arc_sheet_png_path),
+                    "diagnostic_plot_b64": _b64_file(res.diagnostic_png_path),
+                    "chapter_keyframes_b64": [
+                        b for kp in res.chapter_keyframe_paths if (b := _b64_file(kp)) is not None
+                    ],
+                }
+            result_dump = res.model_dump()
+            result_dump["arc_sheet_png_path"] = None
+            result_dump["diagnostic_png_path"] = None
+            result_dump["chapter_keyframe_paths"] = []
+
+            self._ensure_healthy_v2_renderer()
             payload: dict[str, Any] = {
                 "result": result_dump,
                 "gl_renderer": self.gl_renderer_name,

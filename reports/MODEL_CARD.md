@@ -1,90 +1,95 @@
-# Model Card: `phasenraum-inkling-2-mini-rl-v0.1.0`
+# Model Card: PHASENRAUM (`v2.0.0` & `v0.1.0`)
 
-## Model Summary
+## 1. Release v2.0.0 (`phasenraum-v2-macro-fluid-rl`)
 
-`phasenraum-inkling-2-mini-rl-v0.1.0` is a LoRA-adapted multimodal reasoning and code-synthesis policy trained on `thinkingmachines/Inkling-2-Mini` (`26.4B` total / `5.4B` active parameters, Vision + Text, `tml_v0` renderer).
+`phasenraum-v2-macro-fluid-rl` is a LoRA-adapted (`rank=32`) 2-turn multimodal RL policy trained on `thinkingmachines/Inkling-2-Mini` (`26.4B` total / `5.4B` active, Vision + Text, `tml_v0` renderer).
 
-Given dark underground visual style reference images and optional techno audio telemetry (mel-spectrogram + BPM/onset statistics), the model generates self-contained mathematical audiovisual programs (`visual_shader` in GLSL ES 3.00 + `audio_dsp` in pure sandboxed JavaScript DSP + 3 to 5 live interactive `params`), then performs Turn-2 visual and acoustic self-refinement after inspecting its rendered 2x2 contact sheet and audio-visual coupling diagnostic plot.
+Given a full-length audio track's visual-acoustic score sheet (full Log-Mel spectrogram, HPSS harmonic/percussive curves, and detected musical chapter timestamps) plus a macro-fluid photographic reference contact sheet, the model live-codes a single `SongVisualProgram` JSON containing 4 to 7 quintic-Hermite-interpolated visual chapters (5 continuous physical motifs, mineral pigment palettes, fluid physics) and custom GLSL ES 3.00 (`songField` + `songGrade`). After hardware GPU verification renders a 6-chapter contact print and a 15 FPS beat-sync diagnostic plot, the policy performs Turn-2 visual self-repair and refinement.
 
-## Released Checkpoints (Tinker)
+### Released v2 Checkpoints (Tinker)
 
 | Artifact | Tinker URI | Recommended Use |
 |---|---|---|
-| **Primary Release Sampler (`rl_final`, step 24)** | `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/final` | Best zero-shot `coupled_av` pass rate (`62.5%` n=16 / `66.7%` combined vs `25.0%` base), highest CLAP (`0.8842`), audio DSP (`0.4240`), and n=16 reward (`0.3668`). |
-| **Primary Release Training State (`rl_final`, step 24)** | `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/weights/final` | Resume RL or continue training with lower LR / larger group budgets. |
-| **Alternative Sampler (`rl_step8`, step 8)** | `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/000008` | Early RL checkpoint with peak 2-turn visual contrast on `n=8` (`style_contrast=0.4877`, `r_aesthetic=0.3487` on `n=16`). |
-| **Alternative Sampler (`rl_step16`, step 16)** | `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/000016` | Mid-run checkpoint (train `n=8` `mean_vlm_vis_win=0.050`; `0.250` on 1/2 passing `industrial_slag_fracture` prompts, style mean `0.125`, `order_agreement=0.5`). |
-| **SFT Ablation Sampler (`sft_v1`, do not deploy)** | `tinker://b2f24ce0-f61c-5c39-8216-8629464b80b9:train:0/sampler_weights/phasenraum-mini-sft-v1` | Archived negative-result ablation demonstrating gate-only rejection-sampled SFT collapse. |
+| **Primary Production Sampler (`rl_r1_s20`)** | `tinker://520c15b9-4295-594d-a4ea-34fcc4f2e328:train:0/sampler_weights/000020` | Best multi-objective balance (`total=0.5801`, `micro_sync=0.5075`, `macro_arc=0.8525`, `gate=1.00`, `18.8%` vs gold on `n=8` holdouts; beats gold 2-0 on `ia_gt390fandorinprojet2`). Pinned default in `scripts/serve_player.py`. |
+| **Primary Training State (`rl_r1_s20`)** | `tinker://520c15b9-4295-594d-a4ea-34fcc4f2e328:train:0/weights/000020` | Resume RL training from Round 1 Step 20. |
+| **Peak Aesthetic Sampler (`rl_r2_s10`)** | `tinker://d394c45e-7889-5613-a047-f76ea8323611:train:0/sampler_weights/000010` | Highest DINOv3+SigLIP2 aesthetic (`0.6831`), highest chapter palette diversity (`0.6312`), `0%` malformed truncation, `75%` Turn-1 pass rate; trades off micro beat-sync (`0.3822`). |
+| **Peak Judge Win-Rate Sampler (`rl_r2_final`)** | `tinker://d394c45e-7889-5613-a047-f76ea8323611:train:0/sampler_weights/final` | Peak `Inkling-Small` pairwise story win rate (`25.0%`, `3.5x` vs base) and text-macro alignment (`0.5017`); lower micro beat-sync (`0.3374`). |
 
-## Architecture and Training Details
+### v2 Training & Reward Architecture
 
-- **Base Model**: `thinkingmachines/Inkling-2-Mini` (`tml_v0` renderer, pinned `effort=0.7`, `max_tokens=8192`).
-- **Adapter**: LoRA `rank=32`.
-- **RL Algorithm**: Multi-turn asynchronous `stable_reinforce` (`groups_per_batch=6`, `group_size=8`, `sampling_steps_ahead=1`, `lr=4.32e-5`, `24` optimizer steps, `15.50M` trained tokens, `$17.77` total Tinker spend).
-- **Reward Stack**:
-  1. **Hard Gate**: Static AST & allowlist gate (<=240 lines hard cap with soft compactness penalty above 190 lines, constant loop bounds <=128 in `audio_dsp` and <=64 in `visual_shader`, zero `while` loops, no oversized arrays, all declared `p*` parameters used), Node `vm` isolated DSP execution (finite Float32, RMS/crest/spectral flatness/beat/bar-evolution health), ModernGL hardware EGL WebGL2 compilation, counterfactual audio reactivity (`silent_audio` + `swapped_audio` L1 diffs), and parameter perturbation verification.
-  2. **Contrastive Visual Style (`r_style_contrast`)**: 2176-d fused `timm/vit_large_patch16_dinov3.lvd1689m` (FP32) + `google/siglip2-so400m-patch14-384` (BF16) cosine margin against training style centroids (strictly excluding holdout centroids during training).
-  3. **Dark Techno Aesthetic (`r_aesthetic`)**: Zero-shot SigLIP2 preference margin over dark architectural contrast vs generic neon/flat frames.
-  4. **Audio Alignment (`clap_score`)**: `laion/clap-htsat-unfused` subgenre prompt scoring.
-  5. **Native Audio+Vision Pairwise Judge (`vlm_vis_win`, `vlm_aud_win`)**: Position-debiased (AB+BA concurrent) evaluation using `thinkingmachines/Inkling-Small` (native WAV + contact sheets) on Turn 2 against reference pool entries.
-  6. **Anti-Collapse & Anti-Sandbagging**: Rolling archive AST-shingle Jaccard diversity penalty (`RollingArchiveDiversityPenalizer`) and matched judge-free Turn 1 -> Turn 2 refinement delta (`r_refine`).
+- **Base Model**: `thinkingmachines/Inkling-2-Mini`, `tml_v0` renderer, pinned `effort=0.7`, `max_tokens=8192`, LoRA `rank=32`.
+- **Training Runs**:
+  - Round 1: 30 optimizer steps (`group_size=6`, `lr=6.48e-5`, `21.07M` trained tokens, USD 23.68).
+  - Round 2: 20 optimizer steps resumed from R1 Step 20 (`group_size=6`, `lr=5.40e-5`, `13.69M` trained tokens, USD 15.42) with added `r_palette_arc` scoring.
+- **Reward Components**:
+  1. **AST & GPU Hard Gate**: `songField` + `songGrade` signatures, <=180 GLSL lines, constant loop bounds <=48, no `while`/oversized arrays, all declared positional `uP0..uP{k-1}` uniforms used, >=2 acoustic uniforms, ModernGL 330 compilation, and chapter evolution checks.
+  2. **Macro-Fluid Aesthetic (`r_macro_aesthetic`)**: Fused FP32 `timm/vit_large_patch16_dinov3.lvd1689m` + BF16 `google/siglip2-so400m-patch14-384` positive-vs-negative photographic similarity margin + zero-shot macro-fluid text margin + inter-chapter palette contrast (`r_palette_arc`).
+  3. **Acoustic Alignment (`r_micro_sync`, `r_macro_arc`)**: 15 FPS drop-window motion flux correlation against kick/sub/onset envelopes verified under silent and swapped-audio counterfactuals, plus 6-chapter visual-energy vs audio-energy correlation.
+  4. **Continuity & Editability (`r_continuity`, `r_param_edit`)**: Strobe rejection, non-flat spatial variance, and parameter perturbation L1 response.
+  5. **Pairwise Audio+Vision Story Judge (`r_story_judge`)**: Position-debiased AB/BA evaluation via `thinkingmachines/Inkling-Small` over rendered 6-chapter contact sheets and 3 representative 6-second WAV slices (`intro`, `drop`, `breakdown`) vs hand-crafted gold programs.
+  6. **Anti-Sandbagging & Anti-Collapse**: Capped Turn-1-to-Turn-2 refinement bonus (`<=0.08`) and rolling AST-shingle Jaccard archive diversity multiplier.
 
-## Style Taxonomy and Split Hygiene
-
-- **8 Training Styles**: `brutalist_monolith_shadows`, `crt_phosphor_oscilloscope`, `acid_thermal_corrosion`, `dub_tape_echo_fog`, `nocturnal_sonar_telemetry`, `industrial_slag_fracture`, `op_art_void_interference`, `xerox_zine_noir`.
-- **2 Strict Zero-Shot Holdouts**: `ferrofluid_obsidian_spikes`, `infrared_bunker_lidar`.
-- **Zero-Leakage Guarantees**: Holdout style images, holdout centroids, holdout reference pool entries, and eval audio clips are programmatically isolated from training batches and negative centroids (enforced by unit tests in `tests/test_training_pipeline.py`).
-
-## Evaluation Summary (`n=16` Strict Zero-Shot Holdouts)
-
-- Turn-2 Gate Pass Rate: `56.25%` -> `68.75%` (`+12.5 pp`)
-- `coupled_av` Simultaneous Audio+Visual Pass Rate: `25.00%` -> `62.50%` (`2.5x`)
-- Malformed Truncation Rate: `12.50%` -> `3.12%` (`-75%`)
-- Mean Reward: `0.3223` -> `0.3668` (`+13.8%`)
-- DINOv3+SigLIP2 Style Contrast: `0.3549` -> `0.4070` (`+14.7%`)
-- LAION-CLAP Club Audio Score: `0.5115` -> `0.8842` (`+72.9%`)
-- Native Audio Pairwise Judge Win Rate vs Hand-Crafted Gold Audio: `12.5%` -> `20.0%` (`+60%`)
-
-Full metrics and visual comparisons are in [reports/benchmark_results.md](benchmark_results.md).
-
-## Inference Quickstart
+### v2 Inference Quickstart
 
 ```python
 import asyncio
+from pathlib import Path
 import tinker
 from tinker_cookbook import model_info
 from tinker_cookbook.renderers import get_renderer
 from tinker_cookbook.tokenizer_utils import get_tokenizer
-from phasenraum.prompts import SYSTEM_PROMPT_ALLOWLIST
 from phasenraum.tinker_utils import make_image_part
+from phasenraum.v2.audio_analyzer import analyze_full_song
+from phasenraum.v2.prompts import V2_SYSTEM_PROMPT, build_v2_turn1_prompt
 
 MODEL_NAME = "thinkingmachines/Inkling-2-Mini"
-RELEASE_SAMPLER = "tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/final"
+V2_SAMPLER = "tinker://520c15b9-4295-594d-a4ea-34fcc4f2e328:train:0/sampler_weights/000020"
 
-async def generate(style_png: str, prompt_text: str):
+async def direct_song(audio_path: Path, out_dir: Path):
+    profile = analyze_full_song(audio_path, out_dir=out_dir, song_id="live_track")
     renderer = get_renderer(
         model_info.get_recommended_renderer_name(MODEL_NAME),
         get_tokenizer(MODEL_NAME),
     )
-    client = await tinker.ServiceClient().create_sampling_client_async(model_path=RELEASE_SAMPLER)
+    client = await tinker.ServiceClient().create_sampling_client_async(model_path=V2_SAMPLER)
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT_ALLOWLIST},
-        {"role": "user", "content": [{"type": "text", "text": prompt_text}, make_image_part(style_png)]},
+        {"role": "system", "content": V2_SYSTEM_PROMPT},
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": build_v2_turn1_prompt(profile)},
+                make_image_part(profile.score_sheet_png_path),
+                make_image_part("phasenraum/v2/assets/macro_fluid_ref_sheet.png"),
+            ],
+        },
     ]
     prompt = renderer.build_generation_prompt(messages, effort=0.7)
     resp = await client.sample_async(
         prompt=prompt,
         num_samples=1,
         sampling_params=tinker.SamplingParams(
-            max_tokens=8192, temperature=0.7, stop=renderer.get_stop_sequences()
+            max_tokens=8192, temperature=0.65, stop=renderer.get_stop_sequences()
         ),
     )
     msg, _ = renderer.parse_response(resp.sequences[0].tokens)
-    return msg
+    return profile, msg
 ```
 
-## Limitations and Next Directions
+### v2 Known Limitations
 
-- **Visual Pairwise Win Rate vs Gold References**: While `rl_final` improved zero-shot `coupled_av` reliability by 2.5x and audio judge win rate to 20%, visual pairwise win rate against hand-crafted multi-pass reference shaders remained near 0% on the two zero-shot holdouts (peaking at `19.8%` on train batches at Step 14). Scaling RL beyond 24 steps with cosine LR decay and a larger LoRA rank (`64`) or higher `r_visual_taste` weight is the direct next step.
-- **Audio Synthesis Ceiling**: The 14-primitive JS DSP prelude deliberately excludes external sample libraries to guarantee self-contained mathematical execution in WebAudio `AudioWorklet`. Percussion realism is bounded by deterministic synthesis primitives.
-- **Browser Execution Security**: Generated JS DSP must always be screened through `phasenraum.scorers.ast_gate.check_ast_gate` (and the player's `DSP_BANNED_RE` gate) before loading into an `AudioWorklet`.
+- **Aesthetic vs Beat-Sync Pareto Trade-Off**: Longer RL with higher aesthetic/palette weights (Round 2) increases SigLIP2/DINOv3 aesthetic score and `Inkling-Small` story win rate up to `25.0%` (`3.5x` vs base), while reducing 15 FPS micro beat-sync (`0.5075` at R1-S20 down to `0.3374` at R2-S20). Future training should couple micro-sync with a hard floor or Lagrangian constraint.
+- **Occasional Turn-1 Uniform Naming Typos**: When generating custom GLSL under novel user prompts, Turn 1 can occasionally reference invented uniform names (`uPFlow`, `uPMica`) instead of positional `uP0..uP4`. The AST gate catches this deterministically and Turn 2 repairs it; `V2_SYSTEM_PROMPT` has been tightened to prohibit named parameter uniforms directly on Turn 1.
+- **Dataset Scale**: Training used 12 full-length CC techno tracks and 4 strict disjoint-artist holdouts. Expanding to 100+ multi-genre tracks and longer training horizons is the primary scaling lever.
+
+Full v2 benchmark numbers and visuals are in [reports/v2_benchmark_results.md](v2_benchmark_results.md).
+
+---
+
+## 2. Archived Release v0.1.0 (`phasenraum-inkling-2-mini-rl-v0.1.0`)
+
+Single-clip (`6s`) dark underground techno synaesthesia (`visual_shader` GLSL ES 3.00 + sandboxed JS `audio_dsp`) trained on 8 dark techno visual styles and evaluated on 2 strict zero-shot holdout styles (`ferrofluid_obsidian_spikes`, `infrared_bunker_lidar`).
+
+- **Primary Sampler (`rl_final`, step 24)**: `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/final`
+- **Primary Training State**: `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/weights/final`
+- **SFT Ablation (Negative Result, Do Not Deploy)**: `tinker://b2f24ce0-f61c-5c39-8216-8629464b80b9:train:0/sampler_weights/phasenraum-mini-sft-v1`
+- **Key `n=16` Zero-Shot Holdout Deltas vs Base**: Turn-2 pass `56.25% -> 68.75%`, `coupled_av` pass `25.0% -> 62.5%` (`2.5x`), truncation `12.5% -> 3.12%`, CLAP `0.5115 -> 0.8842`, audio judge win rate `12.5% -> 20.0%`. Full details in [reports/benchmark_results.md](benchmark_results.md).

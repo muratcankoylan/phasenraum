@@ -51,6 +51,14 @@ DARK_TECHNO_AESTHETIC_NEG = [
     "generic bright rainbow neon screensaver, garish oversaturated clashing colors",
     "blurry washed out low-contrast static noise or blank flat empty frame",
 ]
+MACRO_FLUID_AESTHETIC_POS = [
+    "macro photography of glossy viscous metallic liquid paint, copper gold mica mineral pigment dust, obsidian ink swirling in dark studio lighting",
+    "cinematic macro fluid art, wet reflective mercury pewter oil droplets and iridescent ochre pigment clouds with 3D surface tension",
+]
+MACRO_FLUID_AESTHETIC_NEG = [
+    "flat neon wireframe grid, garish bright rainbow cartoon graphic, simple 2D vector circle",
+    "blank uniform solid screen, harsh white overexposed strobe, grainy low-contrast television static",
+]
 FUSED_EMBED_DIM = 1024 + 1152
 
 
@@ -124,16 +132,24 @@ class NeuralScorer:
             AutoModel.from_pretrained(self.siglip_id, dtype=self.siglip_dtype).to(self.device).eval()
         )
 
-        # Precompute normalized text embeddings for dark underground techno aesthetic quality
+        # Precompute normalized text embeddings for v1 dark techno & v2 macro-fluid aesthetic quality
         aes_prompts = DARK_TECHNO_AESTHETIC_POS + DARK_TECHNO_AESTHETIC_NEG
         aes_in = self.siglip_proc(
             text=aes_prompts, padding="max_length", max_length=64, truncation=True, return_tensors="pt"
+        ).to(self.device)
+        mf_prompts = MACRO_FLUID_AESTHETIC_POS + MACRO_FLUID_AESTHETIC_NEG
+        mf_in = self.siglip_proc(
+            text=mf_prompts, padding="max_length", max_length=64, truncation=True, return_tensors="pt"
         ).to(self.device)
         with torch.inference_mode():
             t_out = self.siglip_model.get_text_features(**aes_in)
             t_feat = t_out.pooler_output if hasattr(t_out, "pooler_output") else t_out
             self.aes_text_embs = torch.nn.functional.normalize(t_feat.float(), dim=-1)
-        if not torch.isfinite(self.aes_text_embs).all():
+
+            mf_out = self.siglip_model.get_text_features(**mf_in)
+            mf_feat = mf_out.pooler_output if hasattr(mf_out, "pooler_output") else mf_out
+            self.mf_text_embs = torch.nn.functional.normalize(mf_feat.float(), dim=-1)
+        if not (torch.isfinite(self.aes_text_embs).all() and torch.isfinite(self.mf_text_embs).all()):
             raise RuntimeError("Non-finite values in SigLIP2 aesthetic text embeddings")
 
         # 3. LAION-CLAP Unfused (enable_fusion=False, verified in transformers 5.x for club audio alignment)
@@ -141,7 +157,7 @@ class NeuralScorer:
         self.clap_proc = ClapProcessor.from_pretrained(self.clap_id)
         self.clap_model = ClapModel.from_pretrained(self.clap_id).to(self.device).eval()
 
-    def _encode_fused_vision_cpu(self, imgs: list[Any]):
+    def _encode_fused_vision_cpu(self, imgs: list[Any], *, use_macro_fluid_text: bool = False):
         """Serialize processor + GPU forward passes under lock and return finite CPU float32 numpy arrays."""
         import numpy as np
         import torch
@@ -149,6 +165,7 @@ class NeuralScorer:
         if not imgs:
             raise ValueError("Cannot encode an empty list of images")
 
+        text_bank = self.mf_text_embs if use_macro_fluid_text else self.aes_text_embs
         with self._inference_lock, torch.inference_mode():
             # DINOv3 ViT-L/16 geometry/material vector (FP32, L2-normalized)
             dino_batch = torch.stack([self.dinov3_transform(im) for im in imgs]).to(
@@ -168,7 +185,7 @@ class NeuralScorer:
             # Equal-weight 50/50 concatenation -> L2-normalized joint DINOv3 + SigLIP2 embedding
             fused = torch.cat([d_feat, s_feat], dim=-1)
             fused = torch.nn.functional.normalize(fused, dim=-1)
-            aes_sims = (s_feat @ self.aes_text_embs.T).mean(dim=0)
+            aes_sims = (s_feat @ text_bank.T).mean(dim=0)
 
             if not (torch.isfinite(fused).all() and torch.isfinite(aes_sims).all()):
                 raise RuntimeError("Non-finite GPU outputs from DINOv3/SigLIP2 encoder")
@@ -278,6 +295,117 @@ class NeuralScorer:
         }
         if not all(np.isfinite(v) for v in out.values()):
             raise RuntimeError(f"Non-finite style scorer output: {out}")
+        return out
+
+    @modal.method()
+    def score_v2_macro_fluid(
+        self,
+        chapter_images_b64: list[str],
+        positive_bank_vecs: list[list[float]],
+        negative_bank_vecs: list[list[float]],
+    ) -> dict[str, float]:
+        """Score a 6-chapter v2 macro-fluid visual arc against the DINOv3+SigLIP2 macro-fluid bank."""
+        import numpy as np
+
+        if not chapter_images_b64:
+            raise ValueError("chapter_images_b64 must be non-empty")
+        imgs = _decode_rgb_images(chapter_images_b64)
+        embs, mf_sims = self._encode_fused_vision_cpu(imgs, use_macro_fluid_text=True)
+        embed_dim = int(embs.shape[1])
+
+        pos_mat = np.stack(
+            [_validate_unit_vec(v, embed_dim, f"pos[{i}]") for i, v in enumerate(positive_bank_vecs)],
+            axis=0,
+        )
+        neg_mat = np.stack(
+            [_validate_unit_vec(v, embed_dim, f"neg[{i}]") for i, v in enumerate(negative_bank_vecs)],
+            axis=0,
+        )
+
+        # For each chapter frame, compute top-3 similarity to macro-fluid positive anchors vs max anti-taste neg
+        pos_cos = embs @ pos_mat.T  # (C, P)
+        neg_cos = embs @ neg_mat.T  # (C, N)
+        k = min(3, pos_cos.shape[1])
+        top_k_pos = np.sort(pos_cos, axis=1)[:, -k:].mean(axis=1)
+        max_neg = neg_cos.max(axis=1)
+
+        mean_pos = float(np.mean(top_k_pos))
+        mean_neg = float(np.mean(max_neg))
+        margin = mean_pos - mean_neg
+
+        # Absolute affinity + contrastive margin against anti-taste bank (tight high-craft range)
+        abs_bank = float(np.clip((mean_pos - 0.54) / 0.39, 0.0, 1.0))
+        rel_bank = float(np.clip((margin + 0.02) / 0.34, 0.0, 1.0))
+
+        # SigLIP2 macro-fluid photographic quality text alignment
+        n_pos = len(MACRO_FLUID_AESTHETIC_POS)
+        txt_pos = float(np.max(mf_sims[:n_pos]))
+        txt_neg = float(np.max(mf_sims[n_pos:]))
+        r_text = float(np.clip(((txt_pos - txt_neg) + 0.02) / 0.14, 0.0, 1.0))
+
+        # Photographic chiaroscuro, obsidian-ground, and multi-chapter palette spread
+        chiaro_scores: list[float] = []
+        ch_mean_rgbs: list[np.ndarray] = []
+        for im in imgs:
+            arr = np.asarray(im, dtype=np.float32) / 255.0
+            ch_mean_rgbs.append(arr.mean(axis=(0, 1)))
+            luma = 0.2126 * arr[:, :, 0] + 0.7152 * arr[:, :, 1] + 0.0722 * arr[:, :, 2]
+            p10 = float(np.percentile(luma, 10))
+            p95 = float(np.percentile(luma, 95))
+            mean_l = float(np.mean(luma))
+            dyn = float(np.clip((p95 - p10) / 0.48, 0.0, 1.0))
+            # Reward rich dark shadows (p10 <= 0.14) and strictly penalize washed-out cream/beige (mean_l > 0.48)
+            dark_ground = float(np.clip(1.0 - max(0.0, p10 - 0.12) / 0.26, 0.0, 1.0))
+            not_washed = float(np.clip(1.0 - max(0.0, mean_l - 0.46) / 0.22, 0.0, 1.0))
+            chiaro_scores.append(0.42 * dyn + 0.36 * dark_ground + 0.22 * not_washed)
+        r_chiaroscuro = float(np.mean(chiaro_scores))
+
+        # Palette chromatic evolution across chapters (rewards cool chrome/crimson/gold/obsidian arc vs monotone brown)
+        if len(ch_mean_rgbs) >= 2:
+            rgb_mat = np.stack(ch_mean_rgbs, axis=0)  # (C, 3)
+            # Normalized hue direction spread + brightness spread across chapters
+            rgb_norm = rgb_mat / (np.linalg.norm(rgb_mat, axis=1, keepdims=True) + 1e-5)
+            hue_spread = float(np.mean(np.std(rgb_norm, axis=0)))
+            r_palette_arc = float(np.clip(hue_spread / 0.085, 0.0, 1.0))
+        else:
+            r_palette_arc = 0.5
+
+        # Chapter visual narrative spread within the macro-fluid medium (penalize monotone beige repetition)
+        if embs.shape[0] >= 2:
+            gram = embs @ embs.T
+            off_diag = gram[~np.eye(embs.shape[0], dtype=bool)]
+            mean_pair_cos = float(np.mean(off_diag))
+            # Sweet spot: chapters share medium (cos ~0.55..0.80) while strongly evolving (<0.86)
+            ch_div = float(np.clip((0.91 - mean_pair_cos) / 0.17, 0.0, 1.0))
+        else:
+            mean_pair_cos = 1.0
+            ch_div = 0.5
+
+        macro_aesthetic = float(
+            np.clip(
+                0.28 * abs_bank
+                + 0.20 * rel_bank
+                + 0.12 * r_text
+                + 0.18 * r_chiaroscuro
+                + 0.12 * ch_div
+                + 0.10 * r_palette_arc,
+                0.0,
+                1.0,
+            )
+        )
+        out = {
+            "mean_pos_cos": round(mean_pos, 4),
+            "mean_neg_cos": round(mean_neg, 4),
+            "margin": round(margin, 4),
+            "r_text_macro": round(r_text, 4),
+            "r_chiaroscuro": round(r_chiaroscuro, 4),
+            "r_palette_arc": round(r_palette_arc, 4),
+            "mean_chapter_pair_cos": round(mean_pair_cos, 4),
+            "chapter_diversity": round(ch_div, 4),
+            "macro_aesthetic_score": round(macro_aesthetic, 4),
+        }
+        if not all(np.isfinite(v) for v in out.values()):
+            raise RuntimeError(f"Non-finite v2 macro-fluid scorer output: {out}")
         return out
 
     @modal.method()

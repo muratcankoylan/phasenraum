@@ -1,81 +1,124 @@
 # PHASENRAUM
 
-Mathematical dark underground techno synaesthesia trained via multi-turn multimodal reinforcement learning on Thinking Machines Tinker.
+Full-song macro-fluid audiovisual cinematography and dark underground techno live-coding trained via multi-turn multimodal reinforcement learning on Thinking Machines Tinker.
 
-Given a visual style reference (and optional input techno audio), the model synthesizes a single self-contained mathematical artifact (`visual_shader` in GLSL ES 3.00 + `audio_dsp` in deterministic JS DSP + interactive `params`) that compiles and executes at 60 FPS in WebGL2 + WebAudio `AudioWorklet`, then inspects its own rendered 2x2 contact sheet and spectrogram coupling plot on Turn 2 to refine audio-visual synchronization and visual fidelity.
+Upload any full-length techno or electronic track (`MP3`, `WAV`, `FLAC`, `OGG`, `M4A`, up to 150 MB). PHASENRAUM v2 decodes the entire song into a visual-acoustic score sheet (Log-Mel spectrogram, HPSS harmonic/percussive curves, 10 Hz band envelopes, and structural chapters), runs a trained 2-turn `Inkling-2-Mini` RL policy to live-code a continuous multi-chapter GLSL ES 3.00 macro-fluid film, verifies it in a hardware ModernGL GPU sandbox, visually self-repairs on Turn 2, streams live in full-bleed WebGL2, and exports 720p30 H.264+AAC MP4 masters.
 
-## Release v0.1.0 (`phasenraum-inkling-2-mini-rl-v0.1.0`)
+## Release v2.0.0 (`phasenraum-v2-macro-fluid-rl`)
 
-- **Primary Release Sampler URI**: `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/final`
-- **Primary Release Training State URI**: `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/weights/final`
-- **Full Benchmark Analysis**: [reports/benchmark_results.md](reports/benchmark_results.md)
-- **Model Card & Inference Usage**: [reports/MODEL_CARD.md](reports/MODEL_CARD.md)
+- **Primary Production Sampler URI**: `tinker://520c15b9-4295-594d-a4ea-34fcc4f2e328:train:0/sampler_weights/000020` (R1 Step 20)
+- **Peak Aesthetic Sampler URI**: `tinker://d394c45e-7889-5613-a047-f76ea8323611:train:0/sampler_weights/000010` (R2 Step 10)
+- **Full v2 Benchmark Analysis**: [reports/v2_benchmark_results.md](reports/v2_benchmark_results.md)
+- **Model Card & Inference API**: [reports/MODEL_CARD.md](reports/MODEL_CARD.md)
 
-### Strict Zero-Shot Holdout Results (`n=16`, Unseen Styles Only)
+### Strict Disjoint-Artist Holdout Results (`n=8` Episodes, 4 Unseen Artists)
 
-Evaluated exclusively on the two strict holdout styles (`ferrofluid_obsidian_spikes` and `infrared_bunker_lidar`) at `effort=0.7`, `temperature=0.7`:
+Evaluated exclusively on 4 unseen Internet Archive Netlabels artists (`effort=0.7`, `max_tokens=8192`):
 
-| Metric | Base `Inkling-2-Mini` | RL Step 8 (`000008`) | **RL Final (`000024` / v0.1.0)** | Delta vs Base |
+| Metric | Base `Inkling-2-Mini` | **R1 Step 20 (`000020`, Pin)** | R2 Step 10 (`000010`) | R2 Step 20 (`final`) |
 |---|---:|---:|---:|---:|
-| Turn-2 Gate Pass Rate | `56.25%` (9/16) | `62.50%` (10/16) | **`68.75%` (11/16)** | `+12.50 pp` |
-| `coupled_av` (Audio+Visual) Pass Rate | `25.00%` (2/8) | `25.00%` (2/8) | **`62.50%` (5/8)** | **`+37.50 pp` (2.5x)** |
-| Malformed Truncation Rate | `12.50%` | `3.12%` | **`3.12%`** | `-75%` |
-| Mean Total Reward | `0.3223` | `0.3273` | **`0.3668`** | `+13.8%` |
-| DINOv3+SigLIP2 Style Contrast | `0.3549` | `0.3201` | **`0.4070`** | `+14.7%` |
-| SigLIP2 Dark Techno Aesthetic | `0.3092` | **`0.3487`** | `0.3357` | `+8.6%` |
-| Cross-Modal AV Sync | `0.4758` | `0.5197` | **`0.5414`** | `+13.8%` |
-| Audio DSP Math (`r_audio_math`) | `0.1541` | `0.1660` | **`0.4240`** | `+175.1%` |
-| LAION-CLAP Club Audio Score | `0.5115` | `0.7969` | **`0.8842`** | `+72.9%` |
-| Native Audio Pairwise Judge Win Rate | `0.1250` | `0.1250` | **`0.2000`** | `+60.0%` |
+| **Mean Total Reward** | `0.4449` | **`0.5801` (+30.4%)** | `0.5730` (+28.8%) | `0.5579` (+25.4%) |
+| Turn-2 Gate Pass Rate | `87.5%` | **`100.0%`** | **`100.0%`** | **`100.0%`** |
+| **Micro Beat Sync (15 FPS)** | `0.3356` | **`0.5075` (+51.2%)** | `0.3822` (+13.9%) | `0.3374` |
+| **Macro Chapter Arc** | `0.6406` | `0.8525` (+33.1%) | **`0.8552` (+33.5%)** | `0.8084` (+26.2%) |
+| **DINOv3+SigLIP2 Aesthetic** | `0.5203` | `0.6393` (+22.9%) | **`0.6831` (+31.3%)** | `0.6726` (+29.3%) |
+| Chapter Palette Diversity | `0.4121` | `0.5739` (+39.3%) | **`0.6312` (+53.2%)** | `0.4897` (+18.8%) |
+| **Inkling-Small Story Win vs Gold** | `7.1%` | `18.8%` (2.6x) | `18.8%` (2.6x) | **`25.0%` (3.5x)** |
 
-![RL Training Curve and Strict Zero-Shot Holdouts](reports/assets/rl_training_curve.png)
+![PHASENRAUM v2 RL Training Curve and Strict Holdouts](reports/assets/v2_rl_training_curve.png)
 
-| Zero-Shot `coupled_av`: `ferrofluid_obsidian_spikes` (`rew=0.630`) | Zero-Shot `coupled_av`: `infrared_bunker_lidar` (`style=0.824`) |
+| Unseen Holdout `ia_gt390fandorinprojet2` (`rl_s20`, Beats Gold 2-0) | Macro-Arc & 15 FPS Beat-Sync Diagnostic |
 |---|---|
-| ![RL Final Ferrofluid](reports/assets/rl_final_holdout_ferrofluid_coupled.png) | ![RL Final LiDAR](reports/assets/rl_final_holdout_lidar_coupled.png) |
+| ![Holdout gt390 Arc](reports/assets/v2_rl_s20_holdout_gt390_arc.png) | ![Holdout gt390 Diagnostic](reports/assets/v2_rl_s20_holdout_gt390_diag.png) |
 
-## Model & Infrastructure Architecture
+## Swiss Editorial Live-Coding Studio
 
-- **Student Policy**: `thinkingmachines/Inkling-2-Mini` (26.4B / 5.4B active, Vision + Text, `tml_v0` renderer). Trained via multi-turn RL (`stable_reinforce`, `G=8`, `effort=0.7`, LoRA `rank=32`).
-- **Teacher & Pairwise Audio+Vision Judge**: `thinkingmachines/Inkling-Small` (276B / 12B active, native WAV audio + Vision + Text). Runs position-debiased (AB/BA) pairwise evaluations on rendered contact sheets + raw WAV audio.
-- **Modal GPU Sandbox (`phasenraum-sandbox`)**: Hardware EGL ModernGL + Node.js DSP worker executing AST-gated rollouts, 6-second stereo WAV synthesis, counterfactual audio reactivity checks (silent + swapped audio), parameter perturbation checks, contact sheets, and spectrogram coupling diagnostics.
-- **Modal GPU Neural Scorer (`phasenraum-scorer`)**:
-  - `timm/vit_large_patch16_dinov3.lvd1689m` (FP32) + `google/siglip2-so400m-patch14-384` (BF16): 2176-d fused L2-normalized contrastive style embeddings + zero-shot dark techno aesthetic scoring (`r_aesthetic`).
-  - `laion/clap-htsat-unfused`: audio-text alignment scoring (`clap_score`).
-- **Experiment Tracking**: Trackio (`trackio`, MIT) with thread-safe per-run logging and automated RL/SFT diagnostic watchdog alerts.
-- **Free Audio Pipeline**: Internet Archive Creative Commons Netlabels (`collection:netlabels`, permissive CC-BY / CC-BY-SA / CC0 verified) for training datasets and Audius public CORS API (`api.audius.co/v1`) for direct browser WebAudio streaming.
+The production studio (`scripts/serve_player.py` + `player/index.html`) separates idle setup, live model inspection, and full-bleed dark projection into three explicit modes:
 
-## Visual Style Taxonomy (Dark Underground Techno)
+1. **Standby**: Archival bone-paper Bayer dither surface with zero auto-processing on load; accepts drag-and-drop audio uploads up to 150 MB and optional director notes.
+2. **Research & Live-Coding Workbench**: Streams live SSE stages (`analysis`, `thought`, `turn`, `done`), Log-Mel/HPSS score sheet (`FIG. 01`), quintic chapter pigment table (`FIG. 02`), GPU sandbox contact sheets and 15 FPS beat-sync diagnostic (`FIG. 03`), Turn-1/Turn-2 reasoning transcript with explicit auto-repair status (`FIG. 04`), and light-paper syntax-highlighted GLSL ES 3.00 with Turn-2 diff markers (`FIG. 05`).
+3. **Full-Bleed Film Stage & MP4 Export**: Cuts cleanly to 100% dark WebGL2 macro-fluid playback synced to WebAudio FFT + 10 Hz structural telemetry (`CINEMA [H]` hides all HUD), plus 1280x720@30fps H.264+AAC MP4 export (`POST /api/v2/jobs/<id>/export-mp4`).
 
-8 training styles + 2 strict zero-shot holdouts across 6 subgenres (`minimal_techno`, `hypnotic_minimal`, `industrial_rumble`, `berlin_dub`, `acid_303`, `detroit_electro`):
+| Standby Instrument | Research Workbench (Turn-1/Turn-2 Self-Repair & GLSL Diff) |
+|---|---|
+| ![Standby Studio](reports/assets/v2_studio_standby.png) | ![Research Workbench](reports/assets/v2_studio_workbench.png) |
 
-- **Train (8)**: `brutalist_monolith_shadows`, `crt_phosphor_oscilloscope`, `acid_thermal_corrosion`, `dub_tape_echo_fog`, `nocturnal_sonar_telemetry`, `industrial_slag_fracture`, `op_art_void_interference`, `xerox_zine_noir`.
-- **Zero-Shot Holdouts (2)**: `ferrofluid_obsidian_spikes`, `infrared_bunker_lidar`.
+## Architecture
 
-## Quickstart
+- **v2 Core Engine (`phasenraum/v2/`)**:
+  - `audio_analyzer.py`: Full-song decoding (`soundfile` fast path + `ffmpeg`), HPSS harmonic/percussive separation, 10 Hz 4-band timelines, structural chapter segmentation (4 to 7 chapters), and 1024x512 visual-acoustic score-sheet generation.
+  - `macro_fluid_prelude.glsl`: Locked GLSL ES 3.00 physical fluid optics prelude (`fbm`, `ridgedFbm`, `curlFlow`, `fluidWarp`, `dropletLens`, `filamentRidge`, `micaGlint`, `inkIrisField`, `prevAdvect`, `macroFluidBase`, `acesToneMap`) across 5 continuous motifs (`dust_nebula`, `obsidian_spark`, `ink_iris`, `gold_mica`, `mercury_copper`).
+  - `schema.py` & `ast_gate.py`: Strict Pydantic `SongVisualProgram` schema, C2 quintic Hermite spline interpolation across chapters (zero hard cuts), and static GLSL AST verification (signatures, line cap, constant loop bounds, literal `uP0..uP4` coverage, acoustic uniform coupling).
+  - `renderer.py`: Hardware ModernGL 330 sandbox verifier (6-chapter contact print, 15 FPS drop beat-sync with silent/swapped counterfactuals, parameter perturbation tests) and full-song H.264+AAC MP4 exporter.
+  - `reward.py`, `env.py`, `story_judge.py`, `train_rl.py`, `eval_v2.py`: Multi-turn RL environment, anti-sandbagging reward stack, `Inkling-Small` native audio+vision pairwise story judge, and Trackio-logged training/eval harnesses.
+- **Modal GPU Services (`phasenraum/modal_apps/`)**:
+  - `phasenraum-sandbox` (`sandbox_app.py`): Headless EGL ModernGL (single-input concurrent per container for thread-bound EGL contexts) supporting both v1 and v2 sandboxing.
+  - `phasenraum-scorer` (`scorer_app.py`): FP32 `timm/vit_large_patch16_dinov3.lvd1689m` + BF16 `google/siglip2-so400m-patch14-384` + `laion/clap-htsat-unfused` with `r_palette_arc` and thread-safe GPU locking.
+- **Experiment Tracking**: Trackio (`trackio`, MIT) with local SQLite persistence (`project=phasenraum`) and automatic `.env` loading via `phasenraum.tracking.load_project_env()`.
+
+## Quickstart & Production Runbook
+
+### Prerequisites
+
+- Python `3.11+`, `uv`, `ffmpeg`, `libsndfile1`, and `node` (for v1 DSP sandbox / frontend checks).
+- `.env` configured from `.env.example` with `TINKER_API_KEY` (required for live model synthesis), plus `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, and `HF_TOKEN` for remote Modal training/eval.
 
 ```bash
-uv sync --extra dev --extra modal --extra tinker --extra audio-ingest
-cp .env.example .env  # Fill TINKER_API_KEY, MODAL_TOKEN_ID, MODAL_TOKEN_SECRET, HF_TOKEN
+uv sync --extra dev --extra tinker --extra modal --extra audio-ingest
+cp .env.example .env
+```
 
-# 1. Verify local sandbox (8/8 gold PASS, 5/5 adversarial hacks CAUGHT)
-uv run python scripts/build_player_presets.py
-uv run python scripts/run_phase1_verify.py
+### 1. Run the Live Production Studio
+
+```bash
+uv run python scripts/serve_player.py --host 127.0.0.1 --port 8090
+# Open http://127.0.0.1:8090
+```
+
+Supported runtime environment variables:
+
+- `TINKER_API_KEY`: Enables live 2-turn `Inkling-2-Mini` synthesis on Tinker (falls back cleanly to verified gold macro-fluid shaders if unset).
+- `PHASENRAUM_V2_SAMPLER_URI`: Override the pinned v2 checkpoint (default: `tinker://520c15b9-4295-594d-a4ea-34fcc4f2e328:train:0/sampler_weights/000020`).
+- `PHASENRAUM_STUDIO_JOBS_DIR`: Directory for uploaded audio and rendered MP4 masters (default: `<tmpdir>/phasenraum_v2_studio_jobs`).
+- `PHASENRAUM_STUDIO_MAX_JOBS`: Bounded job retention count before evicting oldest job directories from disk and memory (default: `12`).
+
+### 2. Run Verification & Tests
+
+```bash
+# Non-GPU unit suite (matches GitHub Actions CI)
 uv run pytest -v -m "not gpu"
 
-# 2. Deploy Modal GPU services
+# Full v2 suite including local ModernGL GPU rendering and MP4 export
+uv run pytest -v tests/test_v2_pipeline.py
+
+# Local v2 sandbox gold-vs-adversarial verification
+uv run python scripts/verify_v2_sandbox.py
+
+# Rebuild bundled player GLSL prelude & showcase assets
+uv run python scripts/build_v2_player_assets.py --eval-dir reports/v2_eval_rl_s20
+```
+
+### 3. Deploy Modal GPU Backends & Train/Evaluate
+
+```bash
+# Deploy Modal EGL sandbox and DINOv3+SigLIP2+CLAP scorer
 uv run modal deploy phasenraum/modal_apps/sandbox_app.py
 uv run modal deploy phasenraum/modal_apps/scorer_app.py
 
-# 3. Verify live connectivity (Inkling-2-Mini, Inkling-Small audio+vision, Trackio, Modal EGL)
-uv run python -m phasenraum.training.check_connectivity --check-modal
+# Build full-length CC techno v2 dataset (12 train + 4 disjoint-artist holdout)
+uv run python -m phasenraum.v2.build_v2_dataset
 
-# 4. Run zero-shot holdout evaluation on the v0.1.0 release checkpoint
-uv run python -m phasenraum.training.eval_holdouts \
-  --label v0_1_0 \
-  --model-path tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/final \
-  --split eval --num-prompts 16 --effort 0.7
+# Run 2-turn multi-objective RL (Trackio logged)
+uv run python -m phasenraum.v2.train_rl --num-steps 30 --group-size 6 --effort 0.7
 
-# 5. Open interactive WebGL2 + AudioWorklet + Audius/Archive CORS player (includes 8 gold + 2 RL zero-shot presets)
-python3 -m http.server 8080 -d player
+# Evaluate any checkpoint on strict disjoint-artist holdouts
+uv run python -m phasenraum.v2.eval_v2 \
+  --label rl_s20 \
+  --sampler-path tinker://520c15b9-4295-594d-a4ea-34fcc4f2e328:train:0/sampler_weights/000020 \
+  --split holdout
 ```
+
+## Release History
+
+- **v2.0.0** (`feat/v2-macro-fluid-engine`): Full-song macro-fluid cinematography engine, 2-turn multimodal RL on 16 full-length CC tracks, Swiss archival live-coding studio, and 720p30 MP4 export. See [reports/v2_benchmark_results.md](reports/v2_benchmark_results.md).
+- **v0.1.0** (`#1` - `#6`): 6-second single-clip dark underground techno AV synthesis (`visual_shader` + JS `audio_dsp`) across 8 training styles and 2 zero-shot holdout styles (`ferrofluid_obsidian_spikes`, `infrared_bunker_lidar`). See [reports/benchmark_results.md](reports/benchmark_results.md).

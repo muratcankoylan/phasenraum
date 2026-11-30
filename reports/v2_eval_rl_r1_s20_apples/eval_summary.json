@@ -1,0 +1,206 @@
+{
+  "label": "rl_r1_s20_apples",
+  "model": "thinkingmachines/Inkling-2-Mini",
+  "sampler_path": "tinker://520c15b9-4295-594d-a4ea-34fcc4f2e328:train:0/sampler_weights/000020",
+  "split": "holdout",
+  "n_songs": 4,
+  "turn1_pass_rate": 0.75,
+  "turn2_pass_rate": 0.75,
+  "mean_reward_total": 0.5086,
+  "mean_macro_aesthetic": 0.5275,
+  "mean_micro_sync": 0.3779,
+  "mean_macro_arc": 0.6066,
+  "mean_continuity": 0.75,
+  "mean_param_edit": 0.4795,
+  "mean_story_judge": 0.5,
+  "songs": [
+    {
+      "song_id": "ia_gt390fandorinprojet2",
+      "title": "[GT390] Fandorin Projet 2 - 18Splfk-BulletTeeth",
+      "bpm": 123.05,
+      "duration_sec": 181.9,
+      "turn1_ok": true,
+      "turn2_ok": true,
+      "turn1_quality": 0.7252,
+      "turn2_quality_no_judge": 0.711,
+      "reward": {
+        "gate": 1.0,
+        "r_macro_aesthetic": 0.749,
+        "r_micro_sync": 0.577,
+        "r_macro_arc": 0.6741,
+        "r_continuity": 1.0,
+        "r_story_judge": 1.0,
+        "r_param_edit": 0.663,
+        "r_refine": 0.0,
+        "diversity_mult": 1.0,
+        "total": 0.7746
+      },
+      "story_judge_win_rate": 1.0,
+      "final_arc_sheet": "reports/v2_eval_rl_r1_s20_apples/ia_gt390fandorinprojet2/turn_2/arc_sheet.png",
+      "final_diagnostic": "reports/v2_eval_rl_r1_s20_apples/ia_gt390fandorinprojet2/turn_2/diagnostic.png",
+      "traces": [
+        {
+          "turn": 1,
+          "ok": true,
+          "error": null,
+          "thought": "The user wants a single JSON object with a SongVisualProgram. Need to produce valid JSON with meta, params (3-5), chapters (6), visual_glsl.\n\nNeed to be careful: GLSL ES 3.00, no #version/precision/main. Use uP0..uP4 (5 params). Keep <=135 lines.\n\nLet me design:\n\nParams: pPulse (kick shockwave strength), pFlow (flow speed multiplier), pGloss (specular sheen), pRelief (relief), pMica (mica sparkle). 5 params.\n\nChapters:\nCH1 intro 0-14.5: obsidian void + ember dust. motif: dust_nebula 0.55, obsidian_spark 0.35, ink_iris 0.05, gold_mica 0.05, mercury 0.05. palette void [0.015,0.012,0.012], body [0.45,0.16,0.09], mica [0.62,0.30,0.14], highlight [0.92,0.62,0.38]. physics: viscosity 1.8, turbulence 0.4, flow 0.3, fold 1.3, gloss 0.4, mica 0.3, iris 0.3, relief 0.6, reactivity 0.7, void 0.72.\n\nCH2 drop 14.5-41.6: crimson ink iris bloom. motif ink_iris 0.6, dust 0.2, obsidian 0.15, gold 0.05, mercury 0.1. palette void [0.02,0.015,0.02], body [0.64,0.10,0.14], mica [0.78,0.30,0.22], highlight [0.95,0.70,0.55]. physics viscosity 1.5, turb 0.55, flow 0.5, fold 1.6, gloss 0.7, mica 0.45, iris 0.5, relief 1.0, reactivity 1.1, void 0.55.\n\nCH3 build 41.6-83.1: gold mica shimmer. motif gold_mica 0.55, dust 0.2, ink 0.15, obsidian 0.1, mercury 0.1. palette void [0.03,0.025,0.02], body [0.58,0.45,0.12], mica [0.88,0.72,0.24], highlight [0.98,0.88,0.55]. physics viscosity 1.4, turb 0.5, flow 0.55, fold 1.7, gloss 0.8, mica 0.85, iris 0.35, relief 0.9, reactivity 0.9, void 0.5.\n\nCH4 climax 83.1-123.5: mercury chrome + molten copper. motif mercury 0.65, obsidian 0.2, ink 0.1, gold 0.05, dust 0.05? Actually motif0 is vec4 x=dust,y=obsidian,z=ink,w=gold; motif1 float mercury. So motif: dust 0.05, obsidian 0.2, ink 0.1, gold 0.05, mercury 0.6. palette void [0.02,0.025,0.035], body [0.48,0.52,0.58], mica [0.76,0.48,0.30], highlight [0.96,0.97,1.0]. physics viscosity 1.2, turb 0.75, flow 0.7, fold 2.0, gloss 1.35, mica 0.6, iris 0.45, relief 1.6, reactivity 1.3, void 0.35.\n\nCH5 drop 123.5-167.3: molten copper/obsidian heavy. motif mercury 0.45, obsidian 0.35, ink 0.1, gold 0.05, dust 0.1. palette void [0.02,0.015,0.015], body [0.42,0.24,0.12]? molten copper-ochre: body [0.55,0.30,0.14], mica [0.80,0.50,0.26], highlight [0.98,0.80,0.55]. physics viscosity 1.35, turb 0.7, flow 0.65, fold 1.9, gloss 1.1, mica 0.55, iris 0.5, relief 1.4, reactivity 1.2, void 0.45.\n\nCH6 outro 167.3-181.9: obsidian void + ember. motif dust 0.5, obsidian 0.4, ink 0.05, gold 0.05, mercury 0.05. palette vo",
+          "diagnostics": "GATE=PASS | micro_sync=0.618 (best=percussive r=0.618, sil_diff=0.2395, swp_diff=0.2195) | macro_arc=0.673 (corr=+0.287, inter_ch_l1=0.2160) | continuity=1.000 (strobe=0.00, var=0.0309) | param_edit=0.669",
+          "macro_aesthetic": 0.7568,
+          "quality_no_judge": 0.7252,
+          "arc_sheet": "reports/v2_eval_rl_r1_s20_apples/ia_gt390fandorinprojet2/turn_1/arc_sheet.png"
+        },
+        {
+          "turn": 2,
+          "ok": true,
+          "error": null,
+          "thought": "The critique: CH3 build looks washed-out pale yellow/cream \u2014 needs deeper contrast. CH5 drop looks washed gold/beige \u2014 deepen to molten copper/obsidian. CH4 climax is good chrome but maybe slightly washed center; deepen void, raise relief/gloss. CH1/CH6 intro/outro look decent but could deepen void. CH2 good crimson.\n\nFixes:\n- CH3: deepen c_void to [0.02,0.015,0.01], c_body to [0.52,0.38,0.10], c_mica [0.85,0.65,0.20], raise relief to 1.15, gloss 0.9, void_mask 0.55, viscosity maybe 1.5.\n- CH5: deepen c_void [0.015,0.012,0.012], c_body [0.42,0.22,0.10], c_mica [0.72,0.42,0.20], raise relief 1.55, gloss 1.25, void_mask 0.5.\n- CH4: raise relief 1.7, gloss 1.5, void_mask 0.32, c_void [0.015,0.02,0.03].\n- CH1: void [0.012,0.010,0.010], void_mask 0.78.\n- CH6: void [0.010,0.008,0.010], void_mask 0.82.\n- CH2: deepen void slightly, relief 1.15, gloss 0.85.\n\nGLSL: tighten kick/sub coupling \u2014 increase shock coupling, add uSub-driven flow. Add more ridge coupling to uPercussive. Make sure params sculpt. Slight tweaks.\n\nKeep everything else. Output only JSON.",
+          "diagnostics": "GATE=PASS | micro_sync=0.577 (best=percussive r=0.577, sil_diff=0.2466, swp_diff=0.2290) | macro_arc=0.674 (corr=+0.289, inter_ch_l1=0.2362) | continuity=1.000 (strobe=0.00, var=0.0349) | param_edit=0.663",
+          "macro_aesthetic": 0.749,
+          "quality_no_judge": 0.711,
+          "arc_sheet": "reports/v2_eval_rl_r1_s20_apples/ia_gt390fandorinprojet2/turn_2/arc_sheet.png"
+        }
+      ]
+    },
+    {
+      "song_id": "ia_m3d049_baudofpassion_by_",
+      "title": "[m3d049] Baud Of Passion by X|K - m3d049_bopSrc_07_takeMe_by_xik",
+      "bpm": 143.55,
+      "duration_sec": 312.35,
+      "turn1_ok": false,
+      "turn2_ok": true,
+      "turn1_quality": 0.0,
+      "turn2_quality_no_judge": 0.6696,
+      "reward": {
+        "gate": 1.0,
+        "r_macro_aesthetic": 0.6059,
+        "r_micro_sync": 0.4317,
+        "r_macro_arc": 0.8701,
+        "r_continuity": 1.0,
+        "r_story_judge": 0.5,
+        "r_param_edit": 0.7825,
+        "r_refine": 0.08,
+        "diversity_mult": 1.0,
+        "total": 0.7083
+      },
+      "story_judge_win_rate": 0.5,
+      "final_arc_sheet": "reports/v2_eval_rl_r1_s20_apples/ia_m3d049_baudofpassion_by_/turn_2/arc_sheet.png",
+      "final_diagnostic": "reports/v2_eval_rl_r1_s20_apples/ia_m3d049_baudofpassion_by_/turn_2/diagnostic.png",
+      "traces": [
+        {
+          "turn": 1,
+          "ok": false,
+          "error": "GLSL compile error: GLSL Compiler failed\n\nfragment_shader\n===============\nERROR: 0:301: Incompatible types in initialization (and no available implicit conversion)\nERROR: 0:302: Use of undeclared identifier 'vel'\nERROR: 0:304: Use of undeclared identifier 'hist'\n\n",
+          "thought": "We need answer only single valid JSON object. Need construct detailed JSON. Need ensure GLSL <=135 lines, constant loops <=48, no while, arrays <=16. Need params 3-5, use every declared param in GLSL. Need chapters 4 with timestamps exact. Need palette discipline. Need output only JSON no markdown.\n\nLet's design.\n\nParams (5): pPulse (kick shockwave), pFlow (flow speed modulation), pGloss (wet sheen), pRelief (3D relief), pSparkle (mica sparkle). Defaults.\n\nChapters:\nCH1 intro 0-18: dust_nebula+obsidian ember, dark void, terracotta. motif dust_nebula .62 obsidian .30 ink .03 gold .02 mercury .03. palette c_void [0.02,0.015,0.015], c_body [0.45,0.20,0.11], c_mica [0.68,0.36,0.18], c_highlight [0.92,0.62,0.38]. physics viscosity 1.75, turb 0.42, flow 0.30, fold 1.35, gloss 0.42, mica 0.30, iris 0.30, relief 0.72, reactivity 0.85, void 0.72.\nCH2 drop 18-192.5: mostly mercury_copper with gold mica rise? Requirement builds -> gold/ochre shimmer, drops/climax -> mercury/copper. CH2 is drop long. Use mercury_copper 0.55, gold_mica 0.25, ink_iris 0.10, dust 0.05, obsidian 0.05. palette cool chrome c_void [0.02,0.025,0.035], c_body [0.48,0.52,0.58], c_mica [0.76,0.48,0.30], c_highlight [0.96,0.97,1.0]. physics viscosity 1.05, turb 0.72, flow 0.62, fold 1.9, gloss 1.25, mica 0.55, iris 0.55, relief 1.35, reactivity 1.15, void 0.34.\nCH3 climax 192.5-294.3: heavy molten obsidian-copper + mercury. motif mercury .62, obsidian .18, ink .12, gold .05, dust .03. palette c_void [0.015,0.012,0.014], c_body [0.42,0.24,0.16]? But climax should cool glossy chrome/pewter OR heavy dark molten obsidian-copper. Use molten copper-obsidian with chrome highlights: c_void [0.02,0.018,0.02], c_body [0.40,0.22,0.13], c_mica [0.78,0.50,0.26], c_highlight [0.98,0.90,0.78]? Hmm climax energy rank 1, bright low. Use molten copper-obsidian: c_body [0.46,0.20,0.10], c_mica [0.82,0.45,0.18], c_highlight [1.0,0.72,0.38], gloss 1.45, relief 1.6, void 0.42. physics viscosity 0.95, turb 0.9, flow 0.78, fold 2.2, gloss 1.45, mica 0.75, iris 0.72, relief 1.6, reactivity 1.35, void 0.40.\nCH4 outro 294.3-312.4: dark obsidian ember, dust. motif dust .55 obsidian .38 ink .02 gold .02 mercury .03. palette c_void [0.015,0.012,0.014], c_body [0.40,0.15,0.09], c_mica [0.62,0.28,0.16], c_highlight [0.88,0.55,0.32]. physics viscosity 1.8, turb 0.38, flow 0.22, fold 1.2, gloss 0.38, mica 0.25, iris 0.26, relief 0.62, reactivity 0.7, void 0.78.\n\nGLSL: need songField and songGrade. Use uP0..uP4. Params order: pPul",
+          "diagnostics": "GLSL COMPILATION FAILED:\nGLSL Compiler failed\n\nfragment_shader\n===============\nERROR: 0:301: Incompatible types in initialization (and no available implicit conversion)\nERROR: 0:302: Use of undeclared identifier 'vel'\nERROR: 0:304: Use of undeclared identifier 'hist'\n\n",
+          "macro_aesthetic": 0.0,
+          "quality_no_judge": 0.0,
+          "arc_sheet": null
+        },
+        {
+          "turn": 2,
+          "ok": true,
+          "error": null,
+          "thought": "We need fix GLSL compile error. Errors at line 301-304: likely in songGrade string? Need inspect. The error says incompatible types in initialization and use of undeclared identifier 'vel', 'hist'. Maybe because `prevAdvect` returns vec3 but in our code `vec3 hist = prevAdvect(uv, vel, 0.55);` should be fine. But maybe `prevAdvect` expects vec2 vel and float decay, returns vec3? We used exactly. Error at fragment_shader line 301 maybe after prelude, our songGrade lines. Incompatible types in initialization maybe `vec3 vel = curlFlow(uv * 2.0, t * 0.40) * (...)`? curlFlow returns vec2, multiplying by float gives vec2, then `vec3 vel = vec2 * float` incompatible! Yes bug: vel should be vec2, not vec3. Fix: `vec2 vel = curlFlow(uv * 2.0, t * 0.40) * (0.002 + uFlowSpeed * uP1 * 0.006);` Then hist vec3. Need output only corrected full JSON. Ensure no other issues. Also maybe `height` unused? fine. Need ensure all params used. We'll output same JSON with fixed GLSL. Need be valid JSON. Ensure visual_glsl string has vec2 vel. No extra text. Need include full object. Do that.",
+          "diagnostics": "GATE=PASS | micro_sync=0.432 (best=onset r=0.432, sil_diff=0.1242, swp_diff=0.0917) | macro_arc=0.870 (corr=+0.717, inter_ch_l1=0.1734) | continuity=1.000 (strobe=0.00, var=0.0170) | param_edit=0.782",
+          "macro_aesthetic": 0.6059,
+          "quality_no_judge": 0.6696,
+          "arc_sheet": "reports/v2_eval_rl_r1_s20_apples/ia_m3d049_baudofpassion_by_/turn_2/arc_sheet.png"
+        }
+      ]
+    },
+    {
+      "song_id": "ia_shoki005g",
+      "title": "[shoki005g] - Various - Grey EP - shoki005g-02_-_Olympic_Smoker_-_Smoked_L",
+      "bpm": 117.45,
+      "duration_sec": 268.17,
+      "turn1_ok": true,
+      "turn2_ok": true,
+      "turn1_quality": 0.7226,
+      "turn2_quality_no_judge": 0.7305,
+      "reward": {
+        "gate": 1.0,
+        "r_macro_aesthetic": 0.755,
+        "r_micro_sync": 0.5029,
+        "r_macro_arc": 0.8822,
+        "r_continuity": 1.0,
+        "r_story_judge": 0.0,
+        "r_param_edit": 0.4725,
+        "r_refine": 0.002,
+        "diversity_mult": 1.0,
+        "total": 0.5515
+      },
+      "story_judge_win_rate": 0.0,
+      "final_arc_sheet": "reports/v2_eval_rl_r1_s20_apples/ia_shoki005g/turn_2/arc_sheet.png",
+      "final_diagnostic": "reports/v2_eval_rl_r1_s20_apples/ia_shoki005g/turn_2/diagnostic.png",
+      "traces": [
+        {
+          "turn": 1,
+          "ok": true,
+          "error": null,
+          "thought": "The user wants a single JSON object with the full SongVisualProgram. Need to craft 6 chapters matching timestamps, palettes per aesthetic law, params 3-5, and GLSL.\n\nLet me design:\n\nParams: pPulse (0.4-1.8, default 1.0), pShock (kick shockwave strength), pMica (mica sparkle boost), pFlow (flow speed boost), pRelief.\n\nChapters:\nCH1 intro 0-64.1: dust_nebula + obsidian_spark, dark void, terracotta dust. c_void [0.02,0.015,0.015], c_body [0.42,0.16,0.10], c_mica [0.55,0.30,0.16], c_highlight [0.85,0.55,0.35]. viscosity 1.7, turbulence 0.4, flow 0.3, fold 1.3, gloss 0.4, mica 0.3, iris 0.3, relief 0.65, reactivity 0.8, void_mask 0.62.\n\nCH2 drop 64.1-109.8: ink_iris bloom crimson + gold mica. c_void [0.03,0.02,0.03], c_body [0.64,0.10,0.14], c_mica [0.88,0.72,0.24]? Actually drop should be glossy mercury per law... but CH2 role=drop energy 0.57. The law says drops/climaxes -> glossy mercury-pewter. But CH2 is \"drop\" with bright 0.41. Could do crimson ink iris + mercury. Let's give CH2: ink_iris 0.55, mercury_copper 0.3, gold_mica 0.15. Palette c_void [0.03,0.025,0.035], c_body [0.5,0.12,0.14]... hmm law says climaxes chrome. CH2 drop \u2014 use crimson ink iris bloom with some mercury. c_body [0.60,0.11,0.15], c_mica [0.75,0.45,0.22], c_highlight [0.95,0.6,0.45]. gloss 0.9, relief 1.1.\n\nCH3 groove 109.8-150.6: groove \u2014 gold mica shimmer. c_body [0.58,0.45,0.12], c_mica [0.88,0.72,0.24], void [0.03,0.025,0.02], gloss 0.7, relief 0.9, mica_sparkle 0.8.\n\nCH4 climax 150.6-210.2: mercury chrome + copper. c_void [0.02,0.025,0.035], c_body [0.48,0.52,0.58], c_mica [0.76,0.48,0.30], c_highlight [0.96,0.97,1.0], gloss 1.3, relief 1.5, viscosity 1.2, turbulence 0.7, flow 0.6, void_mask 0.35.\n\nCH5 groove 210.2-246.4: gold/ink groove, darker. c_body [0.55,0.42,0.12], mica [0.85,0.68,0.22], gloss 0.65, relief 0.85.\n\nCH6 outro 246.4-268.2: obsidian ember, slow dust. c_void [0.015,0.012,0.012], c_body [0.55,0.08,0.06], c_mica [0.4,0.2,0.12], c_highlight [0.9,0.45,0.25], void_mask 0.8, viscosity 1.8, flow 0.2, gloss 0.35.\n\nGLSL: songField uses macroFluidBase, uKickEnv shockwave, dropletLens, filamentRidge, micaGlint, inkIrisField, curlFlow. Must use uP0..uP4 (5 params). Keep <=135 lines.\n\nWrite songField:\n\n```\nvec3 songField(vec2 p, float t) {\n  float kick = uKickEnv;\n  vec2 flow = curlFlow(p * 1.6 + vec2(t*0.08, -t*0.05), t);\n  vec2 q = p + flow * (0.35 + uTurbulence * 0.6);\n  vec3 base = macroFluidBase(q, t);\n  float h = base.x;\n  float pigment = base.y;\n  float ridge = base.z;\n ",
+          "diagnostics": "GATE=PASS | micro_sync=0.476 (best=energy r=0.476, sil_diff=0.1390, swp_diff=0.1108) | macro_arc=0.896 (corr=+0.774, inter_ch_l1=0.1879) | continuity=1.000 (strobe=0.00, var=0.0248) | param_edit=0.405",
+          "macro_aesthetic": 0.7527,
+          "quality_no_judge": 0.7226,
+          "arc_sheet": "reports/v2_eval_rl_r1_s20_apples/ia_shoki005g/turn_1/arc_sheet.png"
+        },
+        {
+          "turn": 2,
+          "ok": true,
+          "error": null,
+          "thought": "The critique: CH3 and CH5 gold chapters look washed-out pale yellow/cream \u2014 need deeper gold, more contrast, darker void, higher relief/gloss, cooler mercury. CH2 drop looks decent but could deepen. CH1 too flat/washed \u2014 deepen void, raise relief. CH4 climax looks good but could add copper mica. CH6 outro too red/dark \u2014 keep but deepen void.\n\nImprovements:\n- CH1: void [0.015,0.012,0.012], body [0.40,0.15,0.09], relief 0.85, gloss 0.5, void_mask 0.7, turbulence 0.5.\n- CH2: body crimson deeper [0.58,0.09,0.13], void [0.025,0.018,0.025], gloss 1.1, relief 1.25, void_mask 0.4.\n- CH3: gold too pale \u2014 deepen c_body [0.45,0.32,0.08], c_mica [0.80,0.60,0.18], void [0.02,0.016,0.012], gloss 0.9, relief 1.15, mica 0.9, void_mask 0.45.\n- CH4: keep chrome but add copper mica [0.72,0.44,0.26], gloss 1.45, relief 1.6, void [0.015,0.02,0.03].\n- CH5: deepen gold [0.42,0.30,0.08], mica [0.78,0.58,0.18], gloss 0.8, relief 1.05, void_mask 0.5.\n- CH6: void [0.01,0.008,0.008], body [0.42,0.07,0.05], void_mask 0.82, relief 0.7.\n\nGLSL: strengthen kick/sub coupling \u2014 increase ring coupling, make uP0 pulse drive iris more, add uSub swell stronger. Increase micro_sync: ring uses kick*uP1*1.3; add sub swell. Also deepen grade: reduce haze, increase contrast \u2014 mix col with void more, add contrast curve. Add a contrast/saturation curve: col = pow(col, vec3(1.15)) etc.\n\nRewrite songGrade with stronger contrast and deep valleys. Keep params used.\n\nGLSL lines ~100. Fine.",
+          "diagnostics": "GATE=PASS | micro_sync=0.503 (best=percussive r=0.503, sil_diff=0.1844, swp_diff=0.1428) | macro_arc=0.882 (corr=+0.743, inter_ch_l1=0.1885) | continuity=1.000 (strobe=0.00, var=0.0252) | param_edit=0.473",
+          "macro_aesthetic": 0.755,
+          "quality_no_judge": 0.7305,
+          "arc_sheet": "reports/v2_eval_rl_r1_s20_apples/ia_shoki005g/turn_2/arc_sheet.png"
+        }
+      ]
+    },
+    {
+      "song_id": "ia_unfound88",
+      "title": "[unfound88] happy in novi sad - unfound88_14_-_dako_loop_orchestra_-_lju",
+      "bpm": 99.38,
+      "duration_sec": 280.8,
+      "turn1_ok": true,
+      "turn2_ok": false,
+      "turn1_quality": 0.6983,
+      "turn2_quality_no_judge": 0.0,
+      "reward": {
+        "gate": 0.0,
+        "r_macro_aesthetic": 0.0,
+        "r_micro_sync": 0.0,
+        "r_macro_arc": 0.0,
+        "r_continuity": 0.0,
+        "r_story_judge": 0.0,
+        "r_param_edit": 0.0,
+        "r_refine": 0.0,
+        "diversity_mult": 1.0,
+        "total": 0.0
+      },
+      "story_judge_win_rate": null,
+      "final_arc_sheet": null,
+      "final_diagnostic": null,
+      "traces": [
+        {
+          "turn": 1,
+          "ok": true,
+          "error": null,
+          "thought": "The user wants a single JSON object with meta, params (3-5), chapters (6), and visual_glsl. Need to craft GLSL carefully.\n\nLet me design:\n\nParams: pPulse (0.4-1.8, default 1.1), pRelief (0.5-2.0, default 1.2), pFlow (0.2-2.0, default 1.0), pSparkle (0.0-2.0, default 1.0), pVoid (0.0-1.5, default 1.0). Use uP0..uP4.\n\nChapters: 6 chapters with timestamps.\n\nCH1 intro: obsidian void + terracotta dust, high viscosity, low flow.\nCH2 drop: mercury chrome / molten copper, glossy, high relief, kick coupling.\nCH3 drop: crimson ink iris bloom (bright=0.24, harmonic 0.69) \u2014 could do ink_iris with crimson.\nCH4 drop: gold mica shimmer (bright 0.28)? Actually CH4 bright=0.28. Maybe mercury chrome with gold mica accents. Let's vary: CH2 mercury chrome, CH3 ink_iris crimson, CH4 gold_mica shimmer, CH5 molten copper mercury, CH6 outro obsidian ember.\n\nPalettes:\nCH1: c_void [0.02,0.015,0.02], c_body [0.42,0.16,0.10], c_mica [0.70,0.38,0.20], c_highlight [0.92,0.65,0.40]\nCH2: c_void [0.02,0.025,0.035], c_body [0.48,0.52,0.58], c_mica [0.76,0.48,0.30], c_highlight [0.96,0.97,1.0]\nCH3: c_void [0.03,0.02,0.03], c_body [0.64,0.10,0.14], c_mica [0.80,0.25,0.18], c_highlight [0.98,0.80,0.65]\nCH4: c_void [0.03,0.025,0.02], c_body [0.58,0.45,0.12], c_mica [0.88,0.72,0.24], c_highlight [1.0,0.92,0.55]\nCH5: c_void [0.02,0.02,0.03], c_body [0.40,0.30,0.22], c_mica [0.72,0.42,0.22], c_highlight [0.98,0.85,0.70] \u2014 molten copper. Maybe mercury_copper heavy.\nCH6 outro: c_void [0.01,0.01,0.02], c_body [0.55,0.08,0.06] ember, c_mica [0.75,0.30,0.15], c_highlight [0.95,0.60,0.35]\n\nMotifs:\nCH1: dust_nebula 0.65, obsidian_spark 0.25, ink_iris 0.05, gold_mica 0.05, mercury_copper 0.05\nCH2: dust 0.05, obsidian 0.15, ink_iris 0.1, gold_mica 0.15, mercury_copper 0.75\nCH3: dust 0.05, obsidian 0.15, ink_iris 0.7, gold_mica 0.1, mercury_copper 0.2\nCH4: dust 0.05, obsidian 0.1, ink_iris 0.1, gold_mica 0.75, mercury_copper 0.2\nCH5: dust 0.05, obsidian 0.2, ink_iris 0.15, gold_mica 0.15, mercury_copper 0.75\nCH6: dust_nebula 0.5, obsidian_spark 0.45, ink_iris 0.05, gold_mica 0.05, mercury_copper 0.05\n\nPhysics:\nCH1: viscosity 1.8, turbulence 0.4, flow_speed 0.3, fold_scale 1.3, gloss 0.35, mica_sparkle 0.3, iris_radius 0.3, relief 0.6, reactivity 0.7, void_mask 0.7\nCH2: viscosity 1.3, turbulence 0.75, flow_speed 0.85, fold_scale 1.9, gloss 1.35, mica_sparkle 0.5, iris_radius 0.45, relief 1.55, reactivity 1.3, void_mask 0.35\nCH3: viscosity 1.1, turbulence 0.6, flow_speed 0.7, fold_scale 1.6, gloss 0.9, mica_",
+          "diagnostics": "GATE=PASS | micro_sync=0.361 (best=percussive r=0.361, sil_diff=0.0652, swp_diff=0.0651) | macro_arc=0.938 (corr=+0.864, inter_ch_l1=0.2358) | continuity=1.000 (strobe=0.00, var=0.0243) | param_edit=0.743",
+          "macro_aesthetic": 0.7094,
+          "quality_no_judge": 0.6983,
+          "arc_sheet": "reports/v2_eval_rl_r1_s20_apples/ia_unfound88/turn_1/arc_sheet.png"
+        },
+        {
+          "turn": 2,
+          "ok": false,
+          "error": "Schema validation error: 1 validation error for SongVisualProgram\nchapters.3.physics.mica_sparkle\n  Input should be less than or equal to 1.6 [type=less_than_equal, input_value=1.8, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.14/v/less_than_equal",
+          "thought": "The rendered frames show issues: CH1 too washed-out brown/orange, CH4 too yellow-cream, CH5 too beige, CH6 too orange-brown. Need deeper darks, mercury chrome more contrast, crimson ink iris stronger, gold more metallic/darker. Improve GLSL: stronger void mask, ridge glint, kick coupling stronger.\n\nLet me refine chapters:\n\nCH1: deeper void, terracotta dust darker, void_mask 0.8, gloss 0.3, relief 0.7.\nCH2: mercury chrome \u2014 c_body [0.42,0.47,0.55], c_highlight [0.98,0.99,1.0], gloss 1.45, relief 1.6, void_mask 0.3.\nCH3: crimson ink iris \u2014 c_body [0.58,0.08,0.12], void [0.02,0.015,0.02], gloss 1.0, relief 1.4, iris_radius 0.6, void_mask 0.5.\nCH4: gold mica \u2014 c_body [0.45,0.34,0.08], c_mica [0.85,0.66,0.18], c_highlight [0.95,0.85,0.45], void [0.02,0.02,0.015], gloss 1.2, relief 1.3, mica_sparkle 1.8.\nCH5: molten copper \u2014 c_body [0.34,0.22,0.16], c_mica [0.70,0.38,0.18], c_highlight [0.95,0.78,0.60], void [0.015,0.015,0.02], gloss 1.5, relief 1.65, void_mask 0.35.\nCH6: obsidian ember \u2014 c_void [0.008,0.008,0.015], c_body [0.45,0.06,0.05], void_mask 0.85, gloss 0.3, relief 0.6.\n\nGLSL improvements: strengthen kick shockwave coupling (micro_sync > 0.60), add uKickEnv-driven iris ring, stronger void masking, remove orange tint (bass warmth mix \u2014 reduce warmth or tint using uCBody). Keep uP0..uP4.\n\nRewrite songField:\n\n```\nvec3 songField(vec2 p, float t) {\n  float kick = uKickEnv * uP0;\n  float sub = uSub;\n  float perc = uPercussive;\n  float onset = uOnset;\n  float harmon = uHarmonic;\n  float cent = uCentroid;\n\n  vec2 flow = curlFlow(p * uFoldScale + vec2(t * 0.05, -t * 0.03), t);\n  vec2 warped = p + flow * 0.22 * uTurbulence * uP2;\n  vec3 base = macroFluidBase(warped, t);\n  float h = base.x * uP1;\n  float pig = base.y;\n  float ridge = base.z;\n\n  float d = length(p - vec2(0.5));\n  // kick shockwave ring\n  float shock = exp(-abs(d - kick * 0.6) * 18.0) * kick;\n  h += shock * 1.1;\n  ridge = max(ridge, shock * 0.9);\n  // sub vortex\n  float vortex = sin(d * 26.0 - t * (2.0 + sub * 8.0)) * exp(-d * 2.5);\n  h += vortex * sub * 0.45 * uP1;\n  // percussive ripple\n  float rip = sin(d * 40.0 - t * 12.0 + perc * 6.0) * perc * exp(-d * 2.0);\n  h += rip * 0.25;\n  // iris ring pulse\n  float iris = sin(d * 30.0 - t * 6.0) * exp(-abs(d - uIrisRadius * (0.6 + kick * 0.5)) * 10.0);\n  ridge += iris * (0.3 + kick * 0.6) * uP3;\n  // onset sparkle\n  ridge += onset * 0.35 * ridgedFbm(p * 7.0 + t * 0.5, 3);\n  h += harmon * 0.15 * fbm(p * 3.0 - t * 0.1, 3);\n  h += cent * 0.18 * sin(p.x * 14",
+          "diagnostics": "",
+          "macro_aesthetic": 0.0,
+          "quality_no_judge": 0.0,
+          "arc_sheet": null
+        }
+      ]
+    }
+  ]
+}
