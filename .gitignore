@@ -17,3 +17,4 @@ data/
 *.safetensors
 .DS_Store
 node_modules/
+reports/v2_eval_*/*/

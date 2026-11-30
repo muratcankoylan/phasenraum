@@ -12,6 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install system audio tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libsndfile1
+
       - name: Install uv
         uses: astral-sh/setup-uv@v5
 
@@ -20,6 +23,25 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --extra dev
+
+      - name: Verify Studio Frontend Syntax and DOM Invariants
+        run: |
+          python3 -c '
+          import pathlib, re, subprocess, tempfile
+          html = pathlib.Path("player/index.html").read_text(encoding="utf-8")
+          ids = set(re.findall(r"id=\"([^\"]+)\"", html))
+          refs = set(re.findall(r"getElementById\(\"([^\"]+)\"\)", html))
+          missing = refs - ids
+          assert not missing, f"Missing DOM IDs: {missing}"
+          m = re.search(r"<script>\s*([\s\S]*?)\s*</script>", html)
+          assert m, "Missing inline script in player/index.html"
+          with tempfile.NamedTemporaryFile(suffix=".js", mode="w", delete=False) as tf:
+              tf.write(m.group(1))
+              js_path = tf.name
+          r = subprocess.run(["node", "--check", js_path], capture_output=True, text=True)
+          assert r.returncode == 0, r.stderr
+          print(f"Studio HTML/JS verified ({len(refs)} DOM refs)")
+          '
 
       - name: Run unit tests (non-GPU)
         run: |

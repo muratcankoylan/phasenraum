@@ -1,0 +1,21 @@
+## Learned User Preferences
+
+- Use Thinking Machines Inkling models exclusively for policy training and judging (`thinkingmachines/Inkling-2-Mini` as student policy, `thinkingmachines/Inkling-Small` as teacher and native audio+vision judge); do not switch the student policy to Qwen or other model families.
+- Use Trackio (`trackio`, MIT) instead of Weights & Biases for experiment tracking across all sweeps, training runs, and evaluations.
+- Target dark, underground, alternative techno aesthetics across minimal techno, hypnotic minimal, industrial rumble, Berlin dub, acid 303, and Detroit electro rather than bright generic neon visuals.
+- Use free, zero-API-key audio sources (Internet Archive Creative Commons Netlabels with permissive CC-BY / CC-BY-SA / CC0 licenses for training ingest; Audius public CORS API for live browser playback) instead of SoundCloud.
+- Prefer current, ungated neural scoring backbones (DINOv3 ViT-L/16 + SigLIP 2 SO400M + LAION-CLAP) over legacy encoders such as `facebook/dinov2-large`.
+- Structure major feature work into scoped branches and PRs with dedicated code/security reviews and concrete verifiable outputs for each stage.
+
+## Learned Workspace Facts
+
+- Manage the Python 3.11+ environment with `uv` (`uv sync --extra dev --extra modal --extra tinker --extra audio-ingest`); run non-GPU tests via `uv run pytest -v -m "not gpu"`, local sandbox/anti-hack verification via `uv run python scripts/run_phase1_verify.py`, and regenerate `player/presets.js` from gold fixtures and `reports/showcase/*.json` via `uv run python scripts/build_player_presets.py`.
+- `phasenraum.tracking.load_project_env()` loads `.env` from the repo root without overriding shell variables (`TINKER_API_KEY`, `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, `HF_TOKEN`) and disables `tinker_cookbook.utils.ml_log._wandb_available` so Tinker RL metrics route to Trackio local SQLite (`project=phasenraum`); remote HF Space sync (`--sync-hf`) falls back cleanly to local SQLite on free HF tiers returning HTTP 402.
+- `phasenraum/styles.py` separates 8 training styles from 2 strict zero-shot holdout styles (`ferrofluid_obsidian_spikes`, `infrared_bunker_lidar`); training must load only `TRAIN_STYLE_IDS` centroids (`data/phase2_dataset/style_centroids_train.json`) and train references so holdout styles never leak into contrastive negatives.
+- `phasenraum-sandbox` (`phasenraum/modal_apps/sandbox_app.py`) runs hardware EGL ModernGL + Node 22 DSP and must remain single-input concurrent per container (scaling via `max_containers`) because `eglMakeCurrent` binds the OpenGL context to the `@modal.enter` thread.
+- `phasenraum-scorer` (`phasenraum/modal_apps/scorer_app.py`) pins `timm/vit_large_patch16_dinov3.lvd1689m` to FP32 (FP16 overflows to NaN on CUDA RoPE/LayerScale), runs `google/siglip2-so400m-patch14-384` in BF16 when supported, uses `laion/clap-htsat-unfused` (not `laion/larger_clap_music`, whose `enable_fusion: None` breaks under `transformers>=5`), and serializes shared tokenizer/GPU inference with `threading.Lock` under `@modal.concurrent`.
+- Import `ParseTermination` from `tinker_cookbook.renderers.base` (not the removed `tml_renderers.v0`), and do not pass `overwrite=True` to `TrainingClient.save_weights_for_sampler()` (only `save_state()` accepts `overwrite`).
+- `phasenraum/env/synaesthesia_env.py` uses per-event-loop `asyncio.Semaphore` backpressure (`_LOOP_SEMS`) across Modal sandbox, scorer, and judge calls to avoid container quota timeouts during large RL batches.
+- Pin `thinkingmachines/Inkling-2-Mini` reasoning effort to `effort=0.7` (`max_tokens=8192`); `0.2` fails Turn-2 self-repair while `0.9` causes high malformed truncation.
+- Run Stage 2 multi-turn RL (`stable_reinforce`, LoRA `rank=32`) directly from base `thinkingmachines/Inkling-2-Mini`; gate-only rejection-sampled SFT warm-start caused visual minimalism collapse on zero-shot holdouts.
+- Keep JS DSP denylist rules aligned between `phasenraum/scorers/ast_gate.py` and `DSP_BANNED_RE` in `player/index.html`, and keep untrusted DSP execution isolated from host-realm prototypes (`phasenraum/runtime/audio_worker.mjs`) and inherited host environment variables (`phasenraum/runtime/gpu_renderer.py`).

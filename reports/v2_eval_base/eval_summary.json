@@ -1,0 +1,206 @@
+{
+  "label": "base_v2",
+  "model": "thinkingmachines/Inkling-2-Mini",
+  "sampler_path": null,
+  "split": "holdout",
+  "n_songs": 4,
+  "turn1_pass_rate": 0.25,
+  "turn2_pass_rate": 1.0,
+  "mean_reward_total": 0.6888,
+  "mean_macro_aesthetic": 0.8559,
+  "mean_micro_sync": 0.4177,
+  "mean_macro_arc": 0.758,
+  "mean_continuity": 1.0,
+  "mean_param_edit": 0.8444,
+  "mean_story_judge": 0.0,
+  "songs": [
+    {
+      "song_id": "ia_gt390fandorinprojet2",
+      "title": "[GT390] Fandorin Projet 2 - 18Splfk-BulletTeeth",
+      "bpm": 123.05,
+      "duration_sec": 181.9,
+      "turn1_ok": false,
+      "turn2_ok": true,
+      "turn1_quality": 0.0,
+      "turn2_quality_no_judge": 0.7507,
+      "reward": {
+        "gate": 1.0,
+        "r_macro_aesthetic": 0.86,
+        "r_micro_sync": 0.5692,
+        "r_macro_arc": 0.6428,
+        "r_continuity": 1.0,
+        "r_story_judge": 0.0,
+        "r_param_edit": 0.9369,
+        "r_refine": 0.08,
+        "diversity_mult": 1.0,
+        "total": 0.727
+      },
+      "story_judge_win_rate": 0.0,
+      "final_arc_sheet": "reports/v2_eval_base/ia_gt390fandorinprojet2/turn_2/arc_sheet.png",
+      "final_diagnostic": "reports/v2_eval_base/ia_gt390fandorinprojet2/turn_2/diagnostic.png",
+      "traces": [
+        {
+          "turn": 1,
+          "ok": false,
+          "error": "Schema validation error: 2 validation errors for SongVisualProgram\nmeta.director_vision\n  String should have at most 320 characters [type=string_too_long, input_value='A single continuous macr...ing chapter to chapter.', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_too_long\nmeta.mood_arc\n  String should have at most 120 characters [type=string_too_long, input_value='quiet obsidian embers ->...mer -> ember-dark outro', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_too_long",
+          "thought": "The user wants me to output ONLY a single valid JSON object. I need to design 6 chapters matching timestamps, with motif weights, palettes, physics, and GLSL code.\n\nLet me craft the GLSL carefully. Available functions: fbm, ridgedFbm, curlFlow, fluidWarp, dropletLens, filamentRidge, micaGlint, inkIrisField, prevAdvect, macroFluidBase.\n\nParams: 4 params, e.g. pPulse (0.4-1.8), pFlow (0.3-2.0), pMica (0-1.5), pRelief (0.3-2.0). MUST use uP0..uP3 in GLSL.\n\nsongField(vec2 p, float t) returns vec3(height, pigmentMix, ridgeMask). Use macroFluidBase, add vortex advection, kick shockwave, droplets, filaments.\n\nsongGrade(litCol, normal, height, pigment, ridge, uv, t) returns graded RGB using prevAdvect, sheen, bass warmth.\n\nLet me write clean GLSL:\n\n```glsl\nvec3 songField(vec2 p, float t) {\n    vec3 base = macroFluidBase(p, t);\n    float h = base.x;\n    float pig = base.y;\n    float ridge = base.z;\n    // vortex advection\n    vec2 warp = curlFlow(p * uFoldScale + vec2(t * 0.15, -t * 0.1), t) * uViscosity * 0.35;\n    vec2 pp = p + warp * uP0;\n    float h2 = fbm(pp * 2.2 + t * 0.25, 4);\n    h = mix(h, h2, 0.45);\n    // kick shockwave ring\n    float d = length(p - 0.5);\n    float ring = exp(-pow((d - uIrisRadius * (0.4 + 0.6 * uKickEnv)) * 9.0, 2.0)) * uKickEnv * uP1;\n    h += ring * 0.35;\n    ridge = max(ridge, ring * 0.8);\n    // droplet choreography\n    vec2 dc = vec2(0.5 + 0.28 * sin(t * 0.4), 0.5 + 0.24 * cos(t * 0.33));\n    vec2 lens = dropletLens(p, dc, 0.12 + 0.05 * uSub);\n    h += lens.x * 0.3 * (0.4 + uSub);\n    pig = mix(pig, 0.75, lens.y * 0.4);\n    // molten filament modulation\n    float fil = filamentRidge(p * 1.6, t, uFoldScale) * (0.3 + uPercussive * 0.9);\n    ridge = max(ridge, fil * 0.7);\n    ridge += uOnset * 0.25 * ridgedFbm(p * 3.0 - t * 0.4, 3);\n    // harmonic shimmer\n    h += uHarmonic * 0.18 * fbm(p * 5.0 + t * 0.6, 3);\n    // centroid drift\n    h += uCentroid * 0.12 * sin(p.x * 6.0 + t * uP3);\n    // song progress deepen\n    h *= 1.0 + uSongProgress * 0.15;\n    pig = clamp(pig + uP2 * 0.15 * uHighMid, 0.0, 1.0);\n    return vec3(h, pig, ridge);\n}\n```\n\nsongGrade:\n\n```glsl\nvec3 songGrade(vec3 litCol, vec3 normal, float height, float pigment, float ridge, vec2 uv, float t) {\n    vec3 base = litCol;\n    // prev frame continuity\n    vec2 vel = curlFlow(uv * 2.0, t) * 0.02 * uFlowSpeed;\n    vec3 hist = prevAdvect(uv, vel, 0.55);\n    base = mix(base, hist.rgb * 1.05, 0.28);\n    // mineral sheen\n    float sheen = pow(max(dot(normal, vec3(0.3, 0.6, 0.7",
+          "diagnostics": "",
+          "macro_aesthetic": 0.0,
+          "quality_no_judge": 0.0,
+          "arc_sheet": null
+        },
+        {
+          "turn": 2,
+          "ok": true,
+          "error": null,
+          "thought": "Fix the two long strings. Keep everything else. director_vision \u2264320 chars, mood_arc \u2264120 chars.",
+          "diagnostics": "GATE=PASS | micro_sync=0.569 (best=percussive r=0.569, sil_diff=0.0958, swp_diff=0.0665) | macro_arc=0.643 (corr=+0.335, inter_ch_l1=0.1437) | continuity=1.000 (strobe=0.00, var=0.0281) | param_edit=0.937",
+          "macro_aesthetic": 0.86,
+          "quality_no_judge": 0.7507,
+          "arc_sheet": "reports/v2_eval_base/ia_gt390fandorinprojet2/turn_2/arc_sheet.png"
+        }
+      ]
+    },
+    {
+      "song_id": "ia_m3d049_baudofpassion_by_",
+      "title": "[m3d049] Baud Of Passion by X|K - m3d049_bopSrc_07_takeMe_by_xik",
+      "bpm": 143.55,
+      "duration_sec": 312.35,
+      "turn1_ok": true,
+      "turn2_ok": true,
+      "turn1_quality": 0.6431,
+      "turn2_quality_no_judge": 0.6604,
+      "reward": {
+        "gate": 1.0,
+        "r_macro_aesthetic": 0.8441,
+        "r_micro_sync": 0.3556,
+        "r_macro_arc": 0.5437,
+        "r_continuity": 1.0,
+        "r_story_judge": 0.0,
+        "r_param_edit": 0.8565,
+        "r_refine": 0.0043,
+        "diversity_mult": 1.0,
+        "total": 0.5736
+      },
+      "story_judge_win_rate": 0.0,
+      "final_arc_sheet": "reports/v2_eval_base/ia_m3d049_baudofpassion_by_/turn_2/arc_sheet.png",
+      "final_diagnostic": "reports/v2_eval_base/ia_m3d049_baudofpassion_by_/turn_2/diagnostic.png",
+      "traces": [
+        {
+          "turn": 1,
+          "ok": true,
+          "error": null,
+          "thought": "The user wants me to output only a single valid JSON object. I need to create 4 chapters with exact timestamps, 3-5 params, and GLSL code.\n\nLet me design:\n\nParams (5): pPulse (0.4-1.8, default 1.1), pRelief (0.3-2.0, default 1.0), pFlow (0.2-2.0, default 1.0), pGlow (0.0-2.0, default 1.0), pSparkle (0.0-2.0, default 1.0).\n\nChapters:\n- CH1 intro 0-18s: dust_nebula dominant, obsidian ember, slow, darker.\n- CH2 drop 18-192.5s: mercury_copper + ink_iris, glossy, kick coupling.\n- CH3 climax 192.5-294.3s: mercury_copper + gold_mica + obsidian, high energy.\n- CH4 outro 294.3-312.4s: dust + obsidian, slowing down.\n\nPalettes: rich mineral.\n\nGLSL: songField and songGrade. Must use uP0..uP4. Keep <=135 lines. Use prelude functions.\n\nLet me write the GLSL carefully.\n\n```glsl\nvec3 songField(vec2 p, float t) {\n    vec3 base = macroFluidBase(p, t);\n    float height = base.x;\n    float pigment = base.y;\n    float ridge = base.z;\n    // vortex advection\n    vec2 flow = curlFlow(p * uFoldScale + vec2(t * 0.15, -t * 0.1), t * uFlowSpeed);\n    p += flow * 0.12 * uReactivity * uP2;\n    vec3 base2 = macroFluidBase(p, t);\n    height = mix(height, base2.x, 0.6);\n    pigment = mix(pigment, base2.y, 0.6);\n    ridge = max(ridge, base2.z);\n    // kick shockwave\n    float kickR = 0.25 + uKickEnv * 0.55 * uP0;\n    float d = length(p - vec2(0.5));\n    float shock = exp(-pow((d - kickR) * 6.0, 2.0)) * uKickEnv;\n    height += shock * 0.35 * uP1;\n    pigment = clamp(pigment + shock * 0.3, 0.0, 1.0);\n    // sub swell\n    height += uSub * 0.18 * sin(d * 8.0 - t * 3.0) * 0.5 + uSub * 0.12;\n    // percussive ripples\n    ridge = clamp(ridge + uPercussive * 0.35 * ridgedFbm(p * 6.0 + t, 3), 0.0, 1.0);\n    // harmonic shimmer\n    pigment += uHarmonic * 0.12 * sin(p.x * 20.0 + t * 2.0) * uP4;\n    // onset glint\n    pigment += uOnset * 0.25 * uP0;\n    // centroid drift\n    p = p + (uCentroid - 0.5) * 0.1 * vec2(1.0, -1.0);\n    return vec3(height, clamp(pigment, 0.0, 1.0), clamp(ridge, 0.0, 1.0));\n}\n```\n\nWait \u2014 p is modified after using it; fine. But note p used in shock before modification; okay.\n\nsongGrade:\n\n```glsl\nvec3 songGrade(vec3 litCol, vec3 normal, float height, float pigment, float ridge, vec2 uv, float t) {\n    vec3 col = litCol;\n    // prev frame advection\n    vec3 hist = prevAdvect(uv, vec2(sin(t*0.5), cos(t*0.3)) * 0.02, 0.85);\n    col = mix(col, hist, 0.22);\n    // mineral sheen\n    float sheen = pow(max(dot(normal, vec3(0.4, 0.6, 0.7)), 0.0), 3.0);\n    col += sheen * uCHighlight * 0",
+          "diagnostics": "GATE=PASS | micro_sync=0.313 (best=onset r=0.313, sil_diff=0.1252, swp_diff=0.0668) | macro_arc=0.556 (corr=+0.579, inter_ch_l1=0.0819) | continuity=1.000 (strobe=0.00, var=0.0284) | param_edit=0.901",
+          "macro_aesthetic": 0.8149,
+          "quality_no_judge": 0.6431,
+          "arc_sheet": "reports/v2_eval_base/ia_m3d049_baudofpassion_by_/turn_1/arc_sheet.png"
+        },
+        {
+          "turn": 2,
+          "ok": true,
+          "error": null,
+          "thought": "The user wants a refined SongVisualProgram JSON. Note the rendered arc shows 6 chapters (Intro -> Drop -> Breakdown -> Outro) but our song has 4 chapters. The contact sheet labels CH1 INTRO, CH2 DROP, CH3 CLIMAX, CH4 OUTRO. The telemetry says micro_sync=0.313, macro_arc=0.556. Need to improve: tighter kick/sub coupling, ensure params sculpt fluid, more wet photographic look.\n\nI need to output only the improved JSON. I'll keep the 4-chapter structure (matching the song) but improve physics values and GLSL. Maybe increase contrast/relief, stronger gloss, more mica, stronger kick coupling with subharmonic, more ridge/normal detail.\n\nKey improvements:\n- Strengthen kick shockwave coupling: more pronounced ripple ring, stronger height modulation tied to uKickEnv and uSub.\n- Increase gloss/relief in drop/climax.\n- Add more color contrast: deeper void, more terracotta/copper.\n- Ensure uP0..uP4 all visibly sculpt.\n- Avoid strobing: keep prevAdvect decay moderate, smooth.\n\nI'll bump chapter physics: CH2/CH3 higher relief, gloss, turbulence; CH1/CH4 darker with more void.\n\nGLSL improvements:\n- Add droplet choreography: dropletLens for suspended oil droplets.\n- Stronger ridge normal from ridgedFbm.\n- Use uP3 for glow stronger.\n\nKeep lines <=135. Let me write.\n\nAlso note telemetry mentions 6-chapter arc \u2014 but the song has 4 chapters; the render sheet shows CH1-CH4 with 6 frames. Keep 4 chapters.\n\nWrite JSON.",
+          "diagnostics": "GATE=PASS | micro_sync=0.356 (best=onset r=0.356, sil_diff=0.1040, swp_diff=0.0700) | macro_arc=0.544 (corr=+0.616, inter_ch_l1=0.0728) | continuity=1.000 (strobe=0.00, var=0.0174) | param_edit=0.856",
+          "macro_aesthetic": 0.8441,
+          "quality_no_judge": 0.6604,
+          "arc_sheet": "reports/v2_eval_base/ia_m3d049_baudofpassion_by_/turn_2/arc_sheet.png"
+        }
+      ]
+    },
+    {
+      "song_id": "ia_shoki005g",
+      "title": "[shoki005g] - Various - Grey EP - shoki005g-02_-_Olympic_Smoker_-_Smoked_L",
+      "bpm": 117.45,
+      "duration_sec": 268.17,
+      "turn1_ok": false,
+      "turn2_ok": true,
+      "turn1_quality": 0.0,
+      "turn2_quality_no_judge": 0.7375,
+      "reward": {
+        "gate": 1.0,
+        "r_macro_aesthetic": 0.8603,
+        "r_micro_sync": 0.3572,
+        "r_macro_arc": 0.876,
+        "r_continuity": 1.0,
+        "r_story_judge": 0.0,
+        "r_param_edit": 0.806,
+        "r_refine": 0.08,
+        "diversity_mult": 1.0,
+        "total": 0.7153
+      },
+      "story_judge_win_rate": 0.0,
+      "final_arc_sheet": "reports/v2_eval_base/ia_shoki005g/turn_2/arc_sheet.png",
+      "final_diagnostic": "reports/v2_eval_base/ia_shoki005g/turn_2/diagnostic.png",
+      "traces": [
+        {
+          "turn": 1,
+          "ok": false,
+          "error": "Schema validation error: 2 validation errors for SongVisualProgram\nmeta.director_vision\n  String should have at most 320 characters [type=string_too_long, input_value='A single continuous macr... liquid-pigment medium.', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_too_long\nmeta.mood_arc\n  String should have at most 120 characters [type=string_too_long, input_value='quiet smoky intro -> wet...mber-lit obsidian outro', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_too_long",
+          "thought": "The user wants a single valid JSON object with meta, params, chapters (6), and visual_glsl. Need to ensure GLSL uses uP0..uP4 (5 params). Keep <=135 lines. Output only JSON.\n\nDesign params: pPulse (0.4-1.8 default 1.1), pFlow (0.2-2.0 default 1.0), pRelief (0.3-2.0 default 1.0), pMica (0.0-2.0 default 1.0), pIris (0.3-2.0 default 1.0).\n\nChapters: 6 chapters with timestamps. Motifs per chapter:\nCH1 intro: dust_nebula heavy, obsidian ember, slow viscosity high.\nCH2 drop: mercury_copper + ink_iris, kick coupling.\nCH3 groove: dust + obsidian, moderate.\nCH4 climax: mercury_copper + gold_mica + ink_iris high, strong.\nCH5 groove: dust/obsidian moderate low energy.\nCH6 outro: obsidian void, low energy, slow.\n\nPalettes: dust terracotta; obsidian crimson ember; ink iris pinkish? Keep mineral palette \u2014 ink_iris uses crimson/ember ring. gold_mica gold. mercury copper pewter/copper.\n\nPhysics per chapter: viscosity, turbulence, flow_speed, fold_scale, gloss, mica_sparkle, iris_radius, relief, reactivity, void_mask.\n\nGLSL: songField(p,t) returns vec3(height, pigmentMix, ridgeMask). Use macroFluidBase(p,t) -> vec3(height, pigment, ridge). Add vortex advection via curlFlow, kick shockwave ring: sin(dist*freq - t*speed) * uKickEnv, droplet choreography via dropletLens at a few centers, filament modulation via filamentRidge.\n\nsongGrade: prevAdvect advection, mineral sheen, bass warmth: mix colors with uCVoid/uCBody etc? Actually songGrade receives litCol, normal, height, pigment, ridge, uv, t. Use uniforms uCVoid etc. Add mica glint via micaGlint. Keep it simple.\n\nLine count ~<=135. Let me write carefully.\n\nGLSL code:\n\nvec3 songField(vec2 p, float t) {\n  vec3 base = macroFluidBase(p, t);\n  float h = base.x; float pig = base.y; float ridge = base.z;\n  vec2 flow = curlFlow(p * uFoldScale + vec2(t*0.15, -t*0.1), t);\n  vec2 q = p + flow * 0.25 * uTurbulence * uFlowSpeed;\n  float h2 = fbm(q * 2.2, 4);\n  float iris = inkIrisField(q, t, uIrisRadius * (0.8 + 0.4*uKickEnv), uKickEnv).x;\n  float droplet = dropletLens(q, vec2(0.35*sin(t*0.3), 0.3*cos(t*0.23)), 0.18 + 0.1*uSub).x;\n  float filament = filamentRidge(q*1.5, t, uFoldScale);\n  float shock = sin(length(p)*14.0 - t*6.0) * uKickEnv * exp(-length(p)*2.0);\n  float vortex = sin(atan(p.y,p.x)*3.0 + length(p)*8.0 - t*2.0) * uSub * 0.3;\n  h = h*0.55 + h2*0.25 + iris*0.35*uReactivity + droplet*0.3 + filament*0.2*uPercussive + shock*0.25 + vortex;\n  pig = clamp(pig*0.6 + iris*0.5*uPercussive + droplet*0.4 + filament*0.35*uCentroid + mic",
+          "diagnostics": "",
+          "macro_aesthetic": 0.0,
+          "quality_no_judge": 0.0,
+          "arc_sheet": null
+        },
+        {
+          "turn": 2,
+          "ok": true,
+          "error": null,
+          "thought": "Need to shorten director_vision <=320 chars and mood_arc <=120 chars. Output full JSON.",
+          "diagnostics": "GATE=PASS | micro_sync=0.357 (best=kick_env r=0.357, sil_diff=0.0952, swp_diff=0.0870) | macro_arc=0.876 (corr=+0.730, inter_ch_l1=0.2262) | continuity=1.000 (strobe=0.00, var=0.0149) | param_edit=0.806",
+          "macro_aesthetic": 0.8603,
+          "quality_no_judge": 0.7375,
+          "arc_sheet": "reports/v2_eval_base/ia_shoki005g/turn_2/arc_sheet.png"
+        }
+      ]
+    },
+    {
+      "song_id": "ia_unfound88",
+      "title": "[unfound88] happy in novi sad - unfound88_14_-_dako_loop_orchestra_-_lju",
+      "bpm": 99.38,
+      "duration_sec": 280.8,
+      "turn1_ok": false,
+      "turn2_ok": true,
+      "turn1_quality": 0.0,
+      "turn2_quality_no_judge": 0.7654,
+      "reward": {
+        "gate": 1.0,
+        "r_macro_aesthetic": 0.8592,
+        "r_micro_sync": 0.3887,
+        "r_macro_arc": 0.9694,
+        "r_continuity": 1.0,
+        "r_story_judge": 0.0,
+        "r_param_edit": 0.778,
+        "r_refine": 0.08,
+        "diversity_mult": 1.0,
+        "total": 0.7392
+      },
+      "story_judge_win_rate": 0.0,
+      "final_arc_sheet": "reports/v2_eval_base/ia_unfound88/turn_2/arc_sheet.png",
+      "final_diagnostic": "reports/v2_eval_base/ia_unfound88/turn_2/diagnostic.png",
+      "traces": [
+        {
+          "turn": 1,
+          "ok": false,
+          "error": "Schema validation error: 1 validation error for SongVisualProgram\nmeta.director_vision\n  String should have at most 320 characters [type=string_too_long, input_value='One continuous liquid-pi...-morphed motif weights.', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_too_long",
+          "thought": "The user wants a single JSON object. Need produce valid JSON only. Need include meta, params (3-5), chapters 6 with exact timestamps, visual_glsl with songField and songGrade referencing uP0..uP4 (5 params). Ensure GLSL <=135 lines, loops <=48, no while, no arrays >16.\n\nDesign params: pPulse (kick coupling), pViscosity, pMica, pRelief, pFlow. Use all uP0..uP4.\n\nGLSL: use prelude functions macroFluidBase, curlFlow, fluidWarp, dropletLens, filamentRidge, micaGlint, inkIrisField, prevAdvect, fbm, ridgedFbm.\n\nsongField(p,t): \n- vec2 q = p;\n- vec3 base = macroFluidBase(q,t);\n- add vortex advection: vec2 vel = curlFlow(q*uFoldScale + t*0.1, t); q += vel * uFlowSpeed * 0.35;\n- kick shockwave: float kick = uKickEnv * uP0; vec2 d = q - vec2(0.0); float r = length(d); float shock = exp(-abs(r - uIrisRadius*(0.4+0.6*uKickEnv))*8.0) * kick;\n- droplet choreography: dropletLens(q, vec2(sin(t*0.13)*0.35, cos(t*0.11)*0.3), 0.18+0.1*uSub)\n- filament modulation: filamentRidge(q*2.0,t,uFoldScale) * (0.3+uPercussive)\n- height = base.x*0.6 + shock*0.5 + dome*0.5 + filament*0.3;\n- pigment = base.y*0.7 + uHarmonic*0.2 + mica glint? keep pigmentMix 0..1.\n- ridge = base.z*0.5 + shock + filament*0.4 + uPercussive*0.3;\n\nsongGrade: litCol param; use prevAdvect(uv, vel, decay) for continuity; mineral sheen: add uHighMid mica glint; bass warmth: warm tint by uSub; final clamp.\n\nNeed ensure GLSL compiles: avoid undeclared vars; use uniforms. prevAdvect(uv, vel, decay) returns vec3. Use vec2 vel = curlFlow(uv*3.0,t)*0.01.\n\nKeep GLSL string with \\n escapes in JSON. Must be valid JSON \u2014 escape newlines as \\n in the string. I'll write JSON with actual string containing \\n sequences.\n\nChapters: 6 entries with motif weights, palette, physics.\n\nCH1 intro: dark obsidian void, dust: dust_nebula 0.55, obsidian 0.35, ink 0.05, gold 0.03, mercury 0.02. palette dark void, terracotta body, ember highlight. viscosity 1.8, turbulence 0.4, flow 0.3, gloss 0.4, mica 0.2, iris 0.3, relief 0.6, reactivity 0.7, void 0.65.\n\nCH2 drop: mercury heavy, copper: dust 0.15, obsidian 0.25, ink 0.1, gold 0.1, mercury 0.5. palette obsidian void, copper body, pewter highlight. viscosity 1.2, turbulence 0.75, flow 0.55, gloss 0.75, mica 0.35, iris 0.45, relief 0.9, reactivity 0.95, void 0.5.\n\nCH3 drop: similar slightly brighter: mercury 0.45, gold 0.18, obsidian 0.25, dust 0.1, ink 0.12. gloss 0.7.\n\nCH4 drop: peak: mercury 0.5, obsidian 0.3, gold 0.15, dust 0.05, ink 0.12. relief 1.0, reactivity 1.0.\n\nCH5 drop: gold ris",
+          "diagnostics": "",
+          "macro_aesthetic": 0.0,
+          "quality_no_judge": 0.0,
+          "arc_sheet": null
+        },
+        {
+          "turn": 2,
+          "ok": true,
+          "error": null,
+          "thought": "Shorten director_vision to <=320 chars. Output only JSON.",
+          "diagnostics": "GATE=PASS | micro_sync=0.389 (best=kick_env r=0.389, sil_diff=0.2445, swp_diff=0.1657) | macro_arc=0.969 (corr=+0.933, inter_ch_l1=0.1758) | continuity=1.000 (strobe=0.00, var=0.0503) | param_edit=0.778",
+          "macro_aesthetic": 0.8592,
+          "quality_no_judge": 0.7654,
+          "arc_sheet": "reports/v2_eval_base/ia_unfound88/turn_2/arc_sheet.png"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+{
+  "label": "rl_r2_s10",
+  "model": "thinkingmachines/Inkling-2-Mini",
+  "sampler_path": "tinker://d394c45e-7889-5613-a047-f76ea8323611:train:0/sampler_weights/000010",
+  "split": "holdout",
+  "n_songs": 4,
+  "turn1_pass_rate": 0.75,
+  "turn2_pass_rate": 1.0,
+  "mean_reward_total": 0.5541,
+  "mean_macro_aesthetic": 0.6815,
+  "mean_micro_sync": 0.3573,
+  "mean_macro_arc": 0.8384,
+  "mean_continuity": 1.0,
+  "mean_param_edit": 0.7228,
+  "mean_story_judge": 0.125,
+  "songs": [
+    {
+      "song_id": "ia_gt390fandorinprojet2",
+      "title": "[GT390] Fandorin Projet 2 - 18Splfk-BulletTeeth",
+      "bpm": 123.05,
+      "duration_sec": 181.9,
+      "turn1_ok": true,
+      "turn2_ok": true,
+      "turn1_quality": 0.7212,
+      "turn2_quality_no_judge": 0.7378,
+      "reward": {
+        "gate": 1.0,
+        "r_macro_aesthetic": 0.7213,
+        "r_micro_sync": 0.5206,
+        "r_macro_arc": 0.8695,
+        "r_continuity": 1.0,
+        "r_story_judge": 0.0,
+        "r_param_edit": 0.8885,
+        "r_refine": 0.0042,
+        "diversity_mult": 1.0,
+        "total": 0.5639
+      },
+      "story_judge_win_rate": 0.0,
+      "final_arc_sheet": "reports/v2_eval_rl_r2_s10/ia_gt390fandorinprojet2/turn_2/arc_sheet.png",
+      "final_diagnostic": "reports/v2_eval_rl_r2_s10/ia_gt390fandorinprojet2/turn_2/diagnostic.png",
+      "traces": [
+        {
+          "turn": 1,
+          "ok": true,
+          "error": null,
+          "thought": "Let me design the JSON. 6 chapters, 5 params. GLSL ES 3.00.\n\nParams: pPulse (0.4-1.8, 1.1), pViscosity (0.5-2.0, 1.2), pSparkle (0-1.5, 0.7), pRelief (0.5-2.0, 1.2), pFlow (0.2-1.6, 1.0).\n\nChapters:\nCH1 intro 0-14.5: dust_nebula/obsidian_spark, dark void, terracotta.\nCH2 drop 14.5-41.6: ink_iris crimson bloom + gold? Drop: crimson ink iris with mercury? Requirement says drops/climaxes -> glossy wet mercury-pewter and molten copper-obsidian. CH2 drop: mercury_copper with crimson accents. Actually palette discipline: grooves/builds crimson ink iris or gold; drops/climaxes cool glossy chrome. CH2 is drop -> mercury/copper. CH3 build -> gold mica. CH4 climax -> mercury chrome glossy. CH5 drop -> molten copper-obsidian heavy. CH6 outro -> obsidian ember dust slow.\n\nGLSL: songField uses macroFluidBase, curlFlow, dropletLens, filamentRidge, micaGlint, inkIrisField, prevAdvect in grade.\n\nWrite code carefully. Keep <=135 lines.\n\nLet me write:\n\n```\nvec3 songField(vec2 p, float t) {\n  vec2 q = p * uFoldScale;\n  vec3 base = macroFluidBase(q, t);\n  float h = base.x;\n  float pigment = base.y;\n  float ridge = base.z;\n  // vortex advection\n  vec2 warp = curlFlow(q * 1.7 + vec2(uSongProgress * 3.0, t * 0.05), t * 0.6);\n  h += 0.35 * fbm(q * 2.3 + warp * 0.8, 4);\n  // kick shockwave\n  float d = length(p);\n  float wave = sin(d * 9.0 - uTime * 6.0) * exp(-d * 2.2) * uKickEnv * 0.6;\n  h += wave;\n  pigment = clamp(pigment + uKickEnv * 0.35 * exp(-d * 3.0), 0.0, 1.0);\n  // iris pulse\n  vec3 iris = inkIrisField(p, t, uIrisRadius * (1.0 + uKickEnv * 0.6), uKickEnv);\n  h += iris.x * 0.4 * uMotif0.z;\n  pigment = mix(pigment, iris.y, uMotif0.z * 0.7);\n  ridge = max(ridge, iris.z * uMotif0.z);\n  // droplet choreography\n  vec2 dc = vec2(sin(t * 0.21) * 0.45, cos(t * 0.17) * 0.4);\n  vec2 lens = dropletLens(p, dc, 0.28 + 0.12 * sin(t * 0.3));\n  h += lens.x * 0.5 * (0.4 + uMotif1);\n  ridge = max(ridge, lens.y * (0.3 + uMotif1 * 0.7));\n  // molten filaments\n  float fil = filamentRidge(q * 2.0 + warp * 0.5, t * 0.8, 1.4);\n  ridge = max(ridge, fil * uMotif1 * 0.8);\n  h += fil * 0.25 * uMotif1;\n  // mica sparkle modulation\n  pigment += uMicaSparkle * 0.15 * micaGlint(q * 3.0, vec3(0.0, 0.0, 1.0), t, 0.6) * uMotif0.w;\n  // sub bass swell\n  h += uSub * 0.3 * fbm(q * 0.9 - warp * 0.4, 3);\n  // harmonic/percussive split\n  pigment = mix(pigment, uPercussive, 0.25 * uPercussive);\n  pigment = mix(pigment, uHarmonic * 0.5, 0.2 * uHarmonic);\n  // centroid brightness shift\n  pigment += (uCentroid - 0.5",
+          "diagnostics": "GATE=PASS | micro_sync=0.512 (best=percussive r=0.512, sil_diff=0.0863, swp_diff=0.0612) | macro_arc=0.860 (corr=+0.695, inter_ch_l1=0.2467) | continuity=1.000 (strobe=0.00, var=0.0211) | param_edit=0.848",
+          "macro_aesthetic": 0.69,
+          "quality_no_judge": 0.7212,
+          "arc_sheet": "reports/v2_eval_rl_r2_s10/ia_gt390fandorinprojet2/turn_1/arc_sheet.png"
+        },
+        {
+          "turn": 2,
+          "ok": true,
+          "error": null,
+          "thought": "The rendered frames show CH3 BUILD and CH5 DROP washed out beige/yellow, CH2/CH4 too washed-out white. Need deepen voids, increase contrast, cool chrome, crimson ink iris, deeper relief/gloss. Micro sync 0.512 -> tighten kick/sub coupling.\n\nImprove:\n- CH3 build: gold but darker void, deeper body, more crimson ink iris, higher relief/gloss, lower void_mask? Actually washed out \u2014 reduce gloss? No \u2014 increase contrast: darker void [0.02,0.015,0.01], body [0.52,0.36,0.10], mica [0.85,0.62,0.18], highlight [0.98,0.85,0.5], void_mask 0.55, relief 1.2, gloss 0.9.\n- CH5 drop: molten copper but currently beige/gold washed. Deepen: void [0.015,0.012,0.01], body [0.34,0.16,0.07], mica [0.68,0.36,0.16], highlight [0.92,0.68,0.38], gloss 1.35, relief 1.55, void_mask 0.55, mercury_copper 0.7.\n- CH2 drop: chrome washed out \u2014 deepen void [0.015,0.02,0.03], body [0.40,0.45,0.52], mica [0.70,0.44,0.28], highlight [0.95,0.96,1.0], relief 1.5, gloss 1.45, void_mask 0.5.\n- CH4 climax: similar deep chrome.\n- CH1 intro: fine but deepen void_mask 0.82, relief 0.75.\n- CH6 outro: fine, deepen void_mask 0.85.\n\nGLSL: strengthen kick coupling: increase wave amplitude, add uKickEnv to pigment and ridge, and sub-driven swell. Strengthen mica sparkle contrast. Reduce prevAdvect wash (hist 0.22). Add crimson tint via ink iris already. Add uPercussive coupling.\n\nAlso reduce vignette wash? Keep.\n\nUpdate songField: stronger kick: wave * 0.9, pigment += uKickEnv*0.45*exp(-d*2.5); ridge += uKickEnv * ridgedFbm(q*3.0, 3) * 0.4. Sub: h += uSub*0.45*fbm. Also coupling: pigment += (uKickEnv*0.3 + uSub*0.2).\n\nGrade: hist 0.22, sheen 0.6, void mix 0.6, add ridge contrast: col = mix(col, uCVoid, ridge*0.1)? Keep simple. Add contrast curve: col = pow(col, vec3(1.08)); plus saturation boost.",
+          "diagnostics": "GATE=PASS | micro_sync=0.521 (best=percussive r=0.521, sil_diff=0.1214, swp_diff=0.0763) | macro_arc=0.869 (corr=+0.715, inter_ch_l1=0.2780) | continuity=1.000 (strobe=0.00, var=0.0223) | param_edit=0.888",
+          "macro_aesthetic": 0.7213,
+          "quality_no_judge": 0.7378,
+          "arc_sheet": "reports/v2_eval_rl_r2_s10/ia_gt390fandorinprojet2/turn_2/arc_sheet.png"
+        }
+      ]
+    },
+    {
+      "song_id": "ia_m3d049_baudofpassion_by_",
+      "title": "[m3d049] Baud Of Passion by X|K - m3d049_bopSrc_07_takeMe_by_xik",
+      "bpm": 143.55,
+      "duration_sec": 312.35,
+      "turn1_ok": false,
+      "turn2_ok": true,
+      "turn1_quality": 0.0,
+      "turn2_quality_no_judge": 0.5897,
+      "reward": {
+        "gate": 1.0,
+        "r_macro_aesthetic": 0.6797,
+        "r_micro_sync": 0.2547,
+        "r_macro_arc": 0.6241,
+        "r_continuity": 1.0,
+        "r_story_judge": 0.0,
+        "r_param_edit": 0.7485,
+        "r_refine": 0.08,
+        "diversity_mult": 1.0,
+        "total": 0.5214
+      },
+      "story_judge_win_rate": 0.0,
+      "final_arc_sheet": "reports/v2_eval_rl_r2_s10/ia_m3d049_baudofpassion_by_/turn_2/arc_sheet.png",
+      "final_diagnostic": "reports/v2_eval_rl_r2_s10/ia_m3d049_baudofpassion_by_/turn_2/diagnostic.png",
+      "traces": [
+        {
+          "turn": 1,
+          "ok": false,
+          "error": "AST gate failed: Declared param 'pShock' (uP1) is unused in visual_glsl",
+          "thought": "The user wants me to output only a single valid JSON object. Let me design the chapters and GLSL.\n\nChapters:\n- CH1 intro 0-18s: obsidian void, terracotta dust, slow viscosity. motif dust_nebula 0.65, obsidian_spark 0.25, ink_iris 0.05, gold_mica 0.05, mercury_copper 0.05. Palette: void [0.02,0.015,0.015], body [0.45,0.18,0.10], mica [0.6,0.3,0.15], highlight [0.9,0.6,0.35]. physics viscosity 1.8, turbulence 0.4, flow_speed 0.3, fold_scale 1.3, gloss 0.4, mica_sparkle 0.3, iris_radius 0.3, relief 0.6, reactivity 0.7, void_mask 0.7.\n- CH2 drop 18-192.5s: crimson ink iris / gold mica mix. motif ink_iris 0.5, gold_mica 0.3, dust 0.15, obsidian 0.1, mercury 0.2. Palette crimson body [0.64,0.10,0.14], mica gold [0.88,0.72,0.24], void [0.03,0.02,0.03], highlight [0.95,0.7,0.45]. physics viscosity 1.1, turbulence 0.6, flow_speed 0.6, fold_scale 1.6, gloss 0.8, mica_sparkle 0.7, iris_radius 0.42, relief 1.1, reactivity 1.2, void_mask 0.45.\n- CH3 climax 192.5-294.3s: mercury chrome / molten copper. motif mercury_copper 0.7, obsidian_spark 0.2, gold_mica 0.15, ink_iris 0.1, dust 0.05. Palette void [0.02,0.025,0.035], body [0.48,0.52,0.58], mica [0.76,0.48,0.30], highlight [0.96,0.97,1.0]. physics viscosity 0.9, turbulence 0.85, flow_speed 0.85, fold_scale 1.9, gloss 1.4, mica_sparkle 0.8, iris_radius 0.5, relief 1.6, reactivity 1.5, void_mask 0.35.\n- CH4 outro 294.3-312.4s: obsidian void ember. motif dust_nebula 0.5, obsidian_spark 0.45, ink_iris 0.05, gold_mica 0.05, mercury_copper 0.05. Palette void [0.015,0.012,0.012], body [0.55,0.08,0.06], mica [0.5,0.2,0.1], highlight [0.9,0.5,0.3]. physics viscosity 1.9, turbulence 0.35, flow_speed 0.25, fold_scale 1.2, gloss 0.35, mica_sparkle 0.25, iris_radius 0.28, relief 0.55, reactivity 0.6, void_mask 0.8.\n\nParams: pPulse (0.4-1.8, default 1.1), pShock (0.2-2.0, default 1.2), pFlow (0.3-2.0, default 1.0), pRelief (0.5-2.0, default 1.2), pSparkle (0.0-2.0, default 1.0).\n\nGLSL songField: use macroFluidBase, curlFlow, dropletLens, filamentRidge, inkIrisField, micaGlint, curlFlow, uP0..uP4. Keep under 135 lines.\n\nsongGrade: prevAdvect, sheen, bass warmth with uSub, etc.\n\nLet me write the GLSL carefully.\n\n```glsl\nvec3 songField(vec2 p, float t) {\n  vec3 base = macroFluidBase(p, t);\n  float h = base.x;\n  float pigment = base.y;\n  float ridge = base.z;\n\n  // vortex advection\n  vec2 flow = curlFlow(p * uFoldScale + vec2(t*0.05, -t*0.03), t);\n  vec2 q = p + flow * 0.35 * uViscosity * uP2;\n  float h2 = fbm(q * 2.2 + vec2(0.0, t * u",
+          "diagnostics": "AST GATE REJECTED:\n- Declared param 'pShock' (uP1) is unused in visual_glsl",
+          "macro_aesthetic": 0.0,
+          "quality_no_judge": 0.0,
+          "arc_sheet": null
+        },
+        {
+          "turn": 2,
+          "ok": true,
+          "error": null,
+          "thought": "The error says pShock (uP1) unused. In my songField, I used uP0, uP2, uP3, uP4 but not uP1. Fix by using uP1 somewhere. E.g., kick shockwave intensity: `h += ring * 0.55 * uKickEnv * uP3;` \u2014 change pShock to scale ring: `ring * 0.55 * uKickEnv * uP1 * uP3`? Better: use uP1 for shockwave radius/intensity. E.g., `float ring = exp(-pow((d - uKickEnv * 0.9 * uP0), 2.0) * 22.0); h += ring * 0.55 * uKickEnv * uP1;` and ridge max ring * 0.8 * uP1. Also maybe use uP1 in songGrade. Just use it in songField.",
+          "diagnostics": "GATE=PASS | micro_sync=0.255 (best=onset r=0.255, sil_diff=0.2484, swp_diff=0.1690) | macro_arc=0.624 (corr=+0.180, inter_ch_l1=0.2255) | continuity=1.000 (strobe=0.00, var=0.0335) | param_edit=0.749",
+          "macro_aesthetic": 0.6797,
+          "quality_no_judge": 0.5897,
+          "arc_sheet": "reports/v2_eval_rl_r2_s10/ia_m3d049_baudofpassion_by_/turn_2/arc_sheet.png"
+        }
+      ]
+    },
+    {
+      "song_id": "ia_shoki005g",
+      "title": "[shoki005g] - Various - Grey EP - shoki005g-02_-_Olympic_Smoker_-_Smoked_L",
+      "bpm": 117.45,
+      "duration_sec": 268.17,
+      "turn1_ok": true,
+      "turn2_ok": true,
+      "turn1_quality": 0.6559,
+      "turn2_quality_no_judge": 0.6732,
+      "reward": {
+        "gate": 1.0,
+        "r_macro_aesthetic": 0.6741,
+        "r_micro_sync": 0.348,
+        "r_macro_arc": 0.9047,
+        "r_continuity": 1.0,
+        "r_story_judge": 0.0,
+        "r_param_edit": 0.6895,
+        "r_refine": 0.0043,
+        "diversity_mult": 1.0,
+        "total": 0.5131
+      },
+      "story_judge_win_rate": 0.0,
+      "final_arc_sheet": "reports/v2_eval_rl_r2_s10/ia_shoki005g/turn_2/arc_sheet.png",
+      "final_diagnostic": "reports/v2_eval_rl_r2_s10/ia_shoki005g/turn_2/diagnostic.png",
+      "traces": [
+        {
+          "turn": 1,
+          "ok": true,
+          "error": null,
+          "thought": "The user wants me to output only a single valid JSON object. I need to design 6 chapters with motif weights, palettes, physics, params, and GLSL code.\n\nLet me plan:\n\nParams: pPulse (0.4-1.8, default 1.1), pRelief (0.5-2.0, default 1.0), pFlow (0.3-2.0, default 1.0), pIris (0.2-2.0, default 1.0), pSparkle (0.0-2.0, default 1.0).\n\nChapters:\nCH1 intro 0-64.1: dust_nebula dominant, obsidian_spark, dark void, terracotta.\nCH2 drop 64.1-109.8: mercury_copper + ink_iris, crimson/pewter.\nCH3 groove 109.8-150.6: ink_iris + gold_mica, crimson-bone.\nCH4 climax 150.6-210.2: mercury_copper heavy, chrome/pewter, high relief.\nCH5 groove 210.2-246.4: gold_mica + dust, metallic.\nCH6 outro 246.4-268.2: obsidian_spark, dark, ember.\n\nGLSL: songField and songGrade. Must use uP0..uP4. Keep <=135 lines.\n\nWrite careful GLSL. Use macroFluidBase, curlFlow, etc.\n\nLet me write:\n\n```\nvec3 songField(vec2 p, float t) {\n  vec3 base = macroFluidBase(p, t);\n  float h = base.x;\n  float pig = base.y;\n  float ridge = base.z;\n  // vortex advection\n  vec2 flow = curlFlow(p * 1.6 + vec2(0.0, t * 0.15), t);\n  p += flow * 0.18 * uP2;\n  vec3 base2 = macroFluidBase(p, t * 1.05);\n  h = mix(h, base2.x, 0.5);\n  pig = mix(pig, base2.y, 0.5);\n  // kick shockwave\n  float d = length(p - 0.5);\n  float shock = exp(-abs(d - uKickEnv * 0.55 * uP3) * 9.0) * uKickEnv;\n  h += shock * 0.9 * uP0;\n  pig = mix(pig, 1.0, shock * 0.55);\n  ridge = max(ridge, shock * 0.8);\n  // sub swell\n  h += uSub * 0.35 * fbm(p * 2.2 + t * 0.3, 4);\n  // percussive ripple\n  float ripple = sin(d * 22.0 - t * 6.0) * 0.5 + 0.5;\n  h += uPercussive * ripple * 0.18 * uP1;\n  // harmonic shimmer\n  h += uHarmonic * 0.12 * sin(p.y * 14.0 + t * 2.0);\n  // onset flash\n  pig += uOnset * 0.25;\n  // centroid shear\n  p.x += uCentroid * 0.08 * sin(t * 1.5 + p.y * 8.0);\n  h += uP4 * 0.05 * fbm(p * 6.0 - t * 0.4, 3);\n  return vec3(h, clamp(pig, 0.0, 1.0), ridge);\n}\n```\n\nsongGrade:\n\n```\nvec3 songGrade(vec3 litCol, vec3 normal, float height, float pigment, float ridge, vec2 uv, float t) {\n  vec2 flow = vec2(sin(uv.y * 6.0 + t * 0.6), cos(uv.x * 6.0 - t * 0.5)) * 0.02;\n  vec3 hist = prevAdvect(uv, flow, 0.55);\n  vec3 col = litCol * 0.72 + hist * 0.28;\n  // mineral sheen\n  float sheen = pow(max(dot(normal, normalize(vec3(0.4, -0.6, 0.7))), 0.0), 3.0);\n  col += uCHighlight * sheen * 0.45 * uP4;\n  // bass warmth\n  col += uCBody * uSub * 0.22;\n  // ridge glint\n  col += uCMica * ridge * (0.35 + 0.65 * uMicaSparkle) * uP4;\n  // void deepening\n  col *= mix(1.0, 0.3",
+          "diagnostics": "GATE=PASS | micro_sync=0.352 (best=kick_env r=0.352, sil_diff=0.0942, swp_diff=0.0720) | macro_arc=0.908 (corr=+0.800, inter_ch_l1=0.1876) | continuity=1.000 (strobe=0.00, var=0.0246) | param_edit=0.522",
+          "macro_aesthetic": 0.6367,
+          "quality_no_judge": 0.6559,
+          "arc_sheet": "reports/v2_eval_rl_r2_s10/ia_shoki005g/turn_1/arc_sheet.png"
+        },
+        {
+          "turn": 2,
+          "ok": true,
+          "error": null,
+          "thought": "The rendered frames look washed out \u2014 too pale, hazy, no deep dark valleys. Need to deepen palettes, increase relief/gloss, increase void mask, strengthen kick coupling in GLSL, increase micro_sync. The self-critique says: deepen c_void toward [0.01..0.03], raise relief 1.1-1.6 and gloss 1.0-1.5 on drops/climaxes, cool mercury-pewter or crimson ink-iris chapters, remove hardcoded orange tint.\n\nNote CH1 intro looks beige/cream \u2014 deepen. CH3 groove looks pale cream/pink \u2014 needs deeper crimson. CH5 gold looks washed out pale yellow \u2014 deepen gold.\n\nImprove GLSL: stronger kick shockwave, stronger sub coupling, deeper void grade, more contrast. Raise micro_sync by making fluid motion strongly driven by uKickEnv/uSub.\n\nLet me rewrite GLSL with darker grading:\n\nsongGrade: multiply col by void mask more aggressively, add contrast curve (pow), reduce ambient. Use uP0..uP4 strongly.\n\nAlso strengthen shockwave coupling: h += shock * 1.3 * uP0; pig mixing; also advect history flow scaled by uKickEnv.\n\nChapter physics: CH1 relief 0.9, gloss 0.55, void_mask 0.72, c_void [0.015,0.012,0.015], c_body deeper [0.40,0.15,0.09]. CH2: relief 1.25, gloss 1.15, void_mask 0.5, c_void [0.015,0.015,0.025], c_body [0.55,0.09,0.12]. CH3: relief 1.15, gloss 0.95, void_mask 0.55, c_body [0.58,0.09,0.12], c_mica [0.78,0.55,0.18]. CH4: relief 1.6, gloss 1.5, void_mask 0.4, c_void [0.015,0.02,0.03], c_body [0.45,0.50,0.56], c_mica [0.74,0.46,0.28]. CH5: relief 1.05, gloss 1.0, void_mask 0.58, c_body [0.55,0.40,0.10], c_mica [0.86,0.68,0.20]. CH6: relief 0.75, gloss 0.45, void_mask 0.82, c_void [0.01,0.008,0.012], c_body [0.46,0.08,0.06].\n\nParams: keep 5.\n\nGLSL rewrite:\n\n```\nvec3 songField(vec2 p, float t) {\n  vec3 base = macroFluidBase(p, t);\n  float h = base.x; float pig = base.y; float ridge = base.z;\n\n  vec2 flow = curlFlow(p * 1.6 + vec2(0.0, t * 0.15), t);\n  vec2 warp = p + flow * (0.16 + 0.14 * uKickEnv) * uP2;\n  vec3 base2 = macroFluidBase(warp, t * 1.05);\n  h = mix(h, base2.x, 0.5); pig = mix(pig, base2.y, 0.5); ridge = max(ridge, base2.z * 0.7);\n\n  float d = length(p - 0.5);\n  float shock = exp(-abs(d - uKickEnv * 0.60 * uP3) * 8.0) * uKickEnv;\n  h += shock * 1.25 * uP0;\n  pig = mix(pig, 1.0, shock * 0.65);\n  ridge = max(ridge, shock * 0.9);\n\n  h += uSub * 0.45 * fbm(p * 2.2 + t * 0.3, 4);\n\n  float ripple = sin(d * 24.0 - t * 7.0) * 0.5 + 0.5;\n  h += uPercussive * ripple * 0.26 * uP1;\n\n  h += uHarmonic * 0.16 * sin(p.y * 14.0 + t * 2.0);\n\n  pig += uOnset * 0.30;\n\n  warp.x += uCentr",
+          "diagnostics": "GATE=PASS | micro_sync=0.348 (best=kick_env r=0.348, sil_diff=0.1087, swp_diff=0.0833) | macro_arc=0.905 (corr=+0.792, inter_ch_l1=0.2237) | continuity=1.000 (strobe=0.00, var=0.0358) | param_edit=0.690",
+          "macro_aesthetic": 0.6741,
+          "quality_no_judge": 0.6732,
+          "arc_sheet": "reports/v2_eval_rl_r2_s10/ia_shoki005g/turn_2/arc_sheet.png"
+        }
+      ]
+    },
+    {
+      "song_id": "ia_unfound88",
+      "title": "[unfound88] happy in novi sad - unfound88_14_-_dako_loop_orchestra_-_lju",
+      "bpm": 99.38,
+      "duration_sec": 280.8,
+      "turn1_ok": true,
+      "turn2_ok": true,
+      "turn1_quality": 0.6733,
+      "turn2_quality_no_judge": 0.6596,
+      "reward": {
+        "gate": 1.0,
+        "r_macro_aesthetic": 0.6507,
+        "r_micro_sync": 0.306,
+        "r_macro_arc": 0.9552,
+        "r_continuity": 1.0,
+        "r_story_judge": 0.5,
+        "r_param_edit": 0.5645,
+        "r_refine": 0.0,
+        "diversity_mult": 1.0,
+        "total": 0.618
+      },
+      "story_judge_win_rate": 0.5,
+      "final_arc_sheet": "reports/v2_eval_rl_r2_s10/ia_unfound88/turn_2/arc_sheet.png",
+      "final_diagnostic": "reports/v2_eval_rl_r2_s10/ia_unfound88/turn_2/diagnostic.png",
+      "traces": [
+        {
+          "turn": 1,
+          "ok": true,
+          "error": null,
+          "thought": "The user wants a single JSON object. Need to craft chapters matching timestamps, palettes, physics, GLSL.\n\nLet me design 6 chapters:\n- CH1 intro 0-33.3: dust_nebula/obsidian_spark, dark terracotta/ember, high viscosity, low gloss.\n- CH2 drop 33.3-95.7: mercury_copper + ink_iris, chrome/pewter with copper.\n- CH3 drop 95.7-137.7: mercury/copper, more molten.\n- CH4 drop 137.7-193.6: mercury chrome glossy, high relief.\n- CH5 drop 193.6-241.6: ink_iris + mercury, crimson-gold build.\n- CH6 outro 241.6-280.8: obsidian void, dust, dim.\n\nPalettes:\nCH1: c_void [0.02,0.015,0.015], c_body [0.45,0.18,0.10], c_mica [0.62,0.32,0.16], c_highlight [0.9,0.6,0.35]\nCH2: c_void [0.02,0.025,0.035], c_body [0.48,0.52,0.58], c_mica [0.76,0.48,0.30], c_highlight [0.96,0.97,1.0]\nCH3: c_void [0.03,0.02,0.02], c_body [0.55,0.30,0.16] molten copper, c_mica [0.85,0.55,0.25], c_highlight [0.95,0.8,0.6]\nCH4: chrome again, c_body [0.50,0.54,0.60], c_mica [0.75,0.75,0.78], c_highlight [0.97,0.98,1.0]\nCH5: gold_mica + mercury: c_body [0.58,0.45,0.12], c_mica [0.88,0.72,0.24], c_highlight [0.98,0.9,0.6]\nCH6: obsidian void: c_void [0.01,0.01,0.02], c_body [0.42,0.16,0.10], c_mica [0.5,0.25,0.14], c_highlight [0.85,0.55,0.35]\n\nPhysics: viscosity intro 1.8, drops 1.1-1.3, gloss intro 0.4, drops 1.2-1.5, relief intro 0.6, drops 1.3-1.6, void_mask intro 0.7, drops 0.35, outro 0.8.\n\nParams: pPulse (0.4-1.8, default 1.1), pRelief? but relief is a chapter uniform... params are live sliders uP0..uP4. Let's use pPulse, pShock, pFlow, pSparkle, pVoid. 5 params.\n\nGLSL: songField returns vec3(height, pigmentMix, ridgeMask). Use macroFluidBase, vortex advection, kick shockwave, droplet lens, filament modulation.\n\nKeep under 135 lines. Write carefully.\n\n```\nvec3 songField(vec2 p, float t) {\n  vec2 q = p;\n  float turb = uTurbulence * (0.7 + 0.6*uSub);\n  // vortex advection\n  float ang = atan(q.y, q.x);\n  float r = length(q);\n  float vortex = uP0 * 0.35 * sin(ang*3.0 + t*0.4) * exp(-r*1.5);\n  q += vec2(cos(ang+1.5708), sin(ang+1.5708)) * vortex * 0.25;\n  vec3 base = macroFluidBase(q, t);\n  float height = base.x;\n  float pigment = base.y;\n  float ridge = base.z;\n\n  // kick shockwave\n  float shock = uKickEnv * uP1;\n  float ring = exp(-abs(r - (0.15 + (1.0-uKickEnv)*0.9))*8.0) * shock;\n  height += ring * 0.9;\n  pigment = mix(pigment, 1.0, ring*0.6);\n  ridge = max(ridge, ring*0.8);\n\n  // sub bulge\n  height += uSub * 0.35 * exp(-r*r*2.5);\n\n  // droplet choreography\n  vec2 d1 = vec2(0.35*sin(t*0.23), 0.3*cos(t*0.1",
+          "diagnostics": "GATE=PASS | micro_sync=0.305 (best=sub r=0.305, sil_diff=0.1785, swp_diff=0.1640) | macro_arc=0.947 (corr=+0.884, inter_ch_l1=0.2646) | continuity=1.000 (strobe=0.00, var=0.0258) | param_edit=0.520",
+          "macro_aesthetic": 0.702,
+          "quality_no_judge": 0.6733,
+          "arc_sheet": "reports/v2_eval_rl_r2_s10/ia_unfound88/turn_1/arc_sheet.png"
+        },
+        {
+          "turn": 2,
+          "ok": true,
+          "error": null,
+          "thought": "The rendered arc shows CH1 and CH6 too washed/flat, CH3 looks orange/washed (needs crimson/obsidian), CH2/CH4 chrome look decent but a bit washed. Need to deepen voids, increase relief/gloss, fix songGrade (remove washed haze \u2014 the prevAdvect mix 0.32 lightens; reduce), tighten kick/sub coupling in songField.\n\nMicro_sync 0.305 \u2014 need stronger kick ring coupling. Increase ring amplitude and make shockwave radius tied to uSub too.\n\nChanges:\n- CH1: void [0.015,0.012,0.012], relief 0.75, gloss 0.5, void_mask 0.72, turbulence 0.5.\n- CH2: keep chrome but deepen void [0.015,0.02,0.03], relief 1.5, gloss 1.35.\n- CH3: make it crimson/obsidian molten copper \u2014 currently it rendered orange washed. Change palette: c_void [0.02,0.012,0.012], c_body [0.55,0.10,0.12] crimson, c_mica [0.85,0.45,0.20], relief 1.55, gloss 1.2.\n- CH4: chrome, relief 1.6, gloss 1.5, void [0.015,0.02,0.03].\n- CH5: gold, deepen c_void [0.02,0.015,0.01], relief 1.45, gloss 1.35, mica sparkle 1.1.\n- CH6: deepen void [0.008,0.008,0.012], relief 0.7, gloss 0.45, void_mask 0.82.\n\nGLSL: increase kick ring: height += ring*1.2, ridge max ring*1.0; sub bulge stronger: uSub*0.5; reduce prevAdvect mix to 0.22; reduce vignette wash; reduce pigment mix haze. Also remove \"washed\" by increasing contrast: col = pow(col, vec3(1.15)) maybe. Add saturation/contrast curve.\n\nAlso make vortex coupling stronger to kick: vortex *= (0.3 + 0.9*uKickEnv).\n\nWrite JSON.",
+          "diagnostics": "GATE=PASS | micro_sync=0.306 (best=sub r=0.306, sil_diff=0.1837, swp_diff=0.1677) | macro_arc=0.955 (corr=+0.902, inter_ch_l1=0.3108) | continuity=1.000 (strobe=0.00, var=0.0338) | param_edit=0.565",
+          "macro_aesthetic": 0.6507,
+          "quality_no_judge": 0.6596,
+          "arc_sheet": "reports/v2_eval_rl_r2_s10/ia_unfound88/turn_2/arc_sheet.png"
+        }
+      ]
+    }
+  ]
+}

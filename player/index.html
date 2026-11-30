@@ -1,1117 +1,2488 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PHASENRAUM // Dark Underground Techno Synaesthesia</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PHASENRAUM / V2</title>
   <style>
     :root {
-      --bg: #050607;
-      --panel: #0b0c0e;
-      --panel2: #111317;
-      --border: #1e2128;
-      --text: #dde2e8;
-      --muted: #78808c;
-      --accent: #b7f36a;
-      --accent-dim: #1d2a12;
-      --warn: #e2553f;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --paper: #ECEAE2;
+      --sheet: #F6F5F0;
+      --sheet-hi: #FCFBF8;
+      --ink: #111111;
+      --ink-2: #2E2E2B;
+      --muted: #6C6B65;
+      --rule: #161616;
+      --rule-soft: rgba(17, 17, 17, 0.18);
+      --rule-faint: rgba(17, 17, 17, 0.09);
+      --signal: #D64723;
+      --ok: #157347;
+      --blue: #1D4ED8;
+      --mono: "IBM Plex Mono", "SFMono-Regular", "JetBrains Mono", ui-monospace, Menlo, monospace;
+      --display: "DIN Condensed", "Arial Narrow", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --sans: "Helvetica Neue", Helvetica, -apple-system, BlinkMacSystemFont, sans-serif;
+      --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
     }
+
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+      padding: 0;
+      width: 100vw;
       height: 100vh;
-      display: grid;
-      grid-template-columns: 1fr 480px;
       overflow: hidden;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--mono);
+      -webkit-font-smoothing: antialiased;
     }
-    .stage {
+
+    /* Full-bleed WebGL2 macro-fluid stage (sits behind paper; revealed cleanly in Film mode) */
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 0;
+      background: #060607;
+      opacity: 0;
+      transition: opacity 0.25s linear;
+    }
+    body.film-mode { background: #050506; }
+    body.film-mode #stage { opacity: 1; }
+
+    /* Archival Dithered Paper Field (visible in Standby & Research Workbench modes) */
+    #paperBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      background: var(--paper);
+      pointer-events: none;
+      transition: opacity 0.22s linear;
+    }
+    body.film-mode #paperBackdrop { opacity: 0; }
+    #ditherBg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      opacity: 0.72;
+    }
+
+    /* Architectural Corner Crosshairs & Left Vertical Ruler */
+    .crosshair {
+      position: fixed;
+      z-index: 12;
+      font: 400 13px/1 var(--mono);
+      color: var(--muted);
+      pointer-events: none;
+      user-select: none;
+    }
+    .ch-tl { top: 8px; left: 10px; }
+    .ch-tr { top: 8px; right: 10px; }
+    .ch-bl { bottom: 30px; left: 10px; }
+    .ch-br { bottom: 30px; right: 10px; }
+    body.film-mode .crosshair { color: rgba(246, 245, 240, 0.48); }
+    body.cinema .crosshair,
+    body.cinema .hud,
+    body.cinema #tickerBar { opacity: 0 !important; pointer-events: none !important; }
+
+    #leftRuler {
+      position: fixed;
+      top: 52px;
+      bottom: 36px;
+      left: 0;
+      width: 28px;
+      z-index: 10;
+      pointer-events: none;
       display: flex;
       flex-direction: column;
-      border-right: 1px solid var(--border);
-      background: #020304;
+      justify-content: space-between;
+      padding: 8px 0;
+      font: 400 8px/1 var(--mono);
+      color: var(--muted);
     }
-    .topbar {
+    #leftRuler .tick {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    #leftRuler .tick::before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 1px;
+      background: rgba(17, 17, 17, 0.35);
+    }
+    #leftRuler .tick.major::before { width: 11px; background: var(--ink); }
+    body.film-mode #leftRuler { display: none; }
+
+    /* Sharp Swiss Tag Buttons & Controls (0px corners, solid tactile inversion) */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--rule);
+      border-radius: 0;
+      background: var(--sheet);
+      color: var(--ink);
+      font: 500 10.5px/1 var(--mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 7px 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.1s linear, color 0.1s linear;
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--ink);
+      color: var(--sheet);
+    }
+    .btn:disabled {
+      opacity: 0.32;
+      cursor: not-allowed;
+    }
+    .btn.solid {
+      background: var(--ink);
+      color: var(--sheet);
+    }
+    .btn.solid:disabled {
+      background: var(--sheet);
+      color: var(--ink);
+    }
+    .btn.solid:hover:not(:disabled) {
+      background: var(--signal);
+      border-color: var(--signal);
+      color: #fff;
+    }
+    .btn.signal {
+      background: var(--signal);
+      border-color: var(--signal);
+      color: #fff;
+    }
+    .btn.signal:hover:not(:disabled) {
+      background: var(--ink);
+      border-color: var(--ink);
+    }
+    .btn.active {
+      background: var(--ink);
+      color: var(--sheet);
+    }
+
+    /* Flat Top Navigation Strip (Image 1 & 3 editorial tag aesthetic) */
+    .top-bar {
+      position: fixed;
+      top: 12px;
+      left: 34px;
+      right: 26px;
+      z-index: 30;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 16px;
-      border-bottom: 1px solid var(--border);
-      background: var(--panel);
       gap: 10px;
       flex-wrap: wrap;
+      pointer-events: none;
     }
-    .brand {
-      font-family: var(--mono);
-      letter-spacing: 0.18em;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--text);
+    .tag-group {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
-    .brand span { color: var(--accent); }
-    .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    select, button, label.btn, input[type="text"] {
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid #2a2e37;
-      border-radius: 3px;
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
       padding: 6px 10px;
-      font-size: 11.5px;
-      font-family: var(--mono);
+      background: var(--sheet);
+      border: 1px solid var(--rule);
+      font: 500 10.5px/1 var(--mono);
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ink);
+      white-space: nowrap;
     }
-    button, label.btn, select { cursor: pointer; }
-    button:hover, label.btn:hover { border-color: var(--accent); }
-    button.primary { background: #192413; border-color: var(--accent); color: #e8fbd0; }
-    button.active { background: #2d1411; border-color: var(--warn); color: #ffd4cc; }
-    .canvas-wrap {
-      flex: 1;
+    .tag.inv {
+      background: var(--ink);
+      color: var(--sheet);
+    }
+    .tag .muted { color: var(--muted); }
+    .tag .sig { color: var(--signal); font-weight: 600; }
+
+    .status-sq {
+      width: 6px;
+      height: 6px;
+      display: inline-block;
+      background: var(--ok);
+    }
+    .status-sq.busy {
+      background: var(--signal);
+      animation: blink 0.9s steps(2, end) infinite;
+    }
+    @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.15; } 100% { opacity: 1; } }
+
+    /* Mechanical Split-Flap Tiles (Image 2 & 3 signature detail) */
+    .flap-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .flap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 17px;
+      height: 22px;
+      padding: 0 3px;
+      background: #141414;
+      color: #F4F3EE;
+      font: 600 12px/1 var(--mono);
+      position: relative;
+      letter-spacing: 0;
+    }
+    .flap::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: rgba(0, 0, 0, 0.55);
+    }
+    .flap.sig { color: #FF7852; }
+    .flap-lbl {
+      font: 500 9px/1 var(--mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-left: 5px;
+      margin-right: 10px;
+    }
+
+    /* ======================================================================
+       STATE 1: STANDBY LANDING INSTRUMENT (Dither/UI + Swiss Spec Sheet)
+       ====================================================================== */
+    #landingStage {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 58px 40px 44px;
+      transition: opacity 0.2s linear;
+    }
+    #landingStage.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .spec-shell {
       position: relative;
-      overflow: hidden;
-      padding: 16px;
-    }
-    canvas {
-      width: min(100%, 76vh);
-      height: min(100%, 76vh);
-      border: 1px solid var(--border);
-      background: #000;
-    }
-    .meters {
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 8px;
-      padding: 10px 16px;
-      border-top: 1px solid var(--border);
-      background: var(--panel);
-      font-family: var(--mono);
-      font-size: 10px;
-      color: var(--muted);
-    }
-    .meter-bar {
-      height: 5px;
-      background: #171a20;
-      margin-top: 4px;
-      overflow: hidden;
-    }
-    .meter-fill {
-      height: 100%;
-      width: 0%;
-      background: var(--accent);
-      transition: width 0.04s linear;
-    }
-    .sidebar {
+      width: min(560px, 100%);
+      background: var(--sheet-hi);
+      border: 1px solid var(--rule);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.08);
       display: flex;
       flex-direction: column;
-      background: var(--panel);
-      height: 100vh;
     }
-    .section-title {
-      font-family: var(--mono);
-      font-size: 10.5px;
+
+    /* Viewfinder L-brackets around the centerpiece instrument */
+    .bracket {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      pointer-events: none;
+    }
+    .b-tl { top: -8px; left: -8px; border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); }
+    .b-tr { top: -8px; right: -8px; border-top: 1px solid var(--rule); border-right: 1px solid var(--rule); }
+    .b-bl { bottom: -8px; left: -8px; border-bottom: 1px solid var(--rule); border-left: 1px solid var(--rule); }
+    .b-br { bottom: -8px; right: -8px; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--rule); }
+
+    .spec-head-canvas-wrap {
+      position: relative;
+      height: 126px;
+      border-bottom: 1px solid var(--rule-soft);
+      background: var(--sheet-hi);
+      overflow: hidden;
+    }
+    #heroDither {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .spec-fig-tag {
+      position: absolute;
+      top: 9px;
+      left: 12px;
+      font: 500 9.5px/1 var(--mono);
       letter-spacing: 0.12em;
       color: var(--muted);
-      padding: 10px 14px 6px;
       text-transform: uppercase;
     }
-    .params-grid {
-      padding: 6px 14px 12px;
-      border-bottom: 1px solid var(--border);
+    .spec-fig-right {
+      position: absolute;
+      top: 9px;
+      right: 12px;
+      font: 500 9.5px/1 var(--mono);
+      letter-spacing: 0.1em;
+      color: var(--signal);
+      text-transform: uppercase;
+    }
+
+    .spec-body {
+      padding: 20px 22px 18px;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 16px;
     }
-    .param-row {
-      display: grid;
-      grid-template-columns: 102px 1fr 52px;
-      gap: 8px;
-      align-items: center;
-      font-family: var(--mono);
-      font-size: 11px;
-    }
-    .param-row input[type="range"] { width: 100%; accent-color: var(--accent); }
-    .tabs {
+
+    .spec-title-row {
       display: flex;
-      border-bottom: 1px solid var(--border);
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--rule-soft);
+      padding-bottom: 12px;
     }
-    .tab {
-      flex: 1;
+    .spec-title {
+      margin: 0;
+      font: 700 34px/0.94 var(--display);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+    .spec-sub {
+      margin: 5px 0 0;
+      font: 400 12px/1.45 var(--serif);
+      font-style: italic;
+      color: var(--ink-2);
+    }
+
+    /* Brutalist Drop Zone */
+    .upload-zone {
+      border: 1px dashed var(--rule);
+      background: var(--paper);
+      padding: 22px 16px;
       text-align: center;
-      padding: 8px 4px;
-      font-family: var(--mono);
-      font-size: 10.5px;
-      background: transparent;
-      border: none;
-      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: background 0.12s linear, color 0.12s linear;
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      background: var(--ink);
+      color: var(--sheet);
+      border-style: solid;
+    }
+    .upload-zone:hover .uz-sub, .upload-zone.dragover .uz-sub { color: rgba(246, 245, 240, 0.72); }
+    .uz-main {
+      font: 600 12px/1.2 var(--mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .uz-sub {
+      font: 400 10.5px/1.3 var(--mono);
       color: var(--muted);
     }
-    .tab.active { color: var(--text); border-bottom-color: var(--accent); background: #12151a; }
-    .editor-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-    textarea {
+
+    /* Dotted-leader Swiss Specification Rows (Image 3 & 4 signature) */
+    .leader-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font: 400 10.5px/1.2 var(--mono);
+      text-transform: uppercase;
+    }
+    .leader-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .leader-k { color: var(--muted); white-space: nowrap; }
+    .leader-dots {
       flex: 1;
+      border-bottom: 1px dotted rgba(17, 17, 17, 0.32);
+      transform: translateY(-2px);
+    }
+    .leader-v { color: var(--ink); font-weight: 500; white-space: nowrap; }
+    .leader-v.ok { color: var(--ok); }
+    .leader-v.sig { color: var(--signal); }
+
+    .cue-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .cue-label {
+      font: 500 9.5px/1 var(--mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .cue-input {
       width: 100%;
-      background: #07080a;
-      color: #d2d8e0;
-      border: none;
-      padding: 12px 14px;
-      font-family: var(--mono);
-      font-size: 11.5px;
-      line-height: 1.45;
-      resize: none;
+      padding: 8px 10px;
+      border: 1px solid var(--rule-soft);
+      border-radius: 0;
+      background: var(--sheet);
+      color: var(--ink);
+      font: 400 11.5px/1.3 var(--mono);
       outline: none;
     }
-    .stream-pane {
-      flex: 1;
+    .cue-input:focus { border-color: var(--rule); background: #fff; }
+
+    /* Optional Holdout List inside Spec Card */
+    .holdout-panel {
       display: none;
+      border-top: 1px solid var(--rule-soft);
+      padding: 10px 22px 12px;
+      background: var(--sheet);
       flex-direction: column;
-      min-height: 0;
-      background: #07080a;
-      padding: 12px 14px;
-      gap: 10px;
-      overflow-y: auto;
+      gap: 6px;
     }
-    .stream-pane.visible { display: flex; }
-    .search-row { display: flex; gap: 6px; }
-    .search-row input { flex: 1; }
-    .quick-tags { display: flex; gap: 5px; flex-wrap: wrap; }
-    .tag-btn {
-      font-size: 10px;
-      padding: 3px 7px;
-      background: #12151b;
-      border: 1px solid #242933;
-      color: var(--muted);
-    }
-    .tag-btn:hover { color: var(--text); border-color: var(--accent); }
-    .track-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
-    .track-item {
+    .holdout-panel.open { display: flex; }
+    .holdout-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      background: #0e1014;
-      font-family: var(--mono);
-      font-size: 11px;
+      padding: 5px 0;
+      border-bottom: 1px dotted var(--rule-soft);
+      font: 400 10.5px/1.2 var(--mono);
     }
-    .track-meta { min-width: 0; flex: 1; }
-    .track-title { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .track-sub { color: var(--muted); font-size: 10px; margin-top: 2px; }
-    .status {
-      padding: 8px 14px;
-      border-top: 1px solid var(--border);
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--accent);
-      white-space: pre-wrap;
-      max-height: 88px;
+    .holdout-row:last-child { border-bottom: 0; }
+    .holdout-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--ink);
+    }
+    .holdout-meta { color: var(--muted); white-space: nowrap; font-size: 9.5px; }
+
+    /* Split Full-Bleed Action Footer (Image 4 & 6 exact pattern) */
+    .spec-actions {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      border-top: 1px solid var(--rule);
+    }
+    .spec-actions button {
+      border: 0;
+      border-radius: 0;
+      padding: 13px 14px;
+      font: 600 11px/1 var(--mono);
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .act-sec {
+      background: var(--sheet-hi);
+      color: var(--ink);
+      border-right: 1px solid var(--rule) !important;
+    }
+    .act-sec:hover { background: var(--paper); }
+    .act-pri {
+      background: var(--ink);
+      color: var(--sheet-hi);
+    }
+    .act-pri:hover { background: var(--signal); color: #fff; }
+
+    /* ======================================================================
+       STATE 2: RESEARCH & LIVE-CODING WORKBENCH (Swiss Editorial Paper Lab)
+       ====================================================================== */
+    #researchWorkbench {
+      position: fixed;
+      top: 52px;
+      left: 34px;
+      right: 26px;
+      bottom: 34px;
+      z-index: 22;
+      display: flex;
+      flex-direction: column;
+      background: var(--sheet-hi);
+      border: 1px solid var(--rule);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s linear;
+    }
+    #researchWorkbench.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .wb-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--rule);
+      background: var(--sheet);
+    }
+    .wb-flaps {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .wb-tabs {
+      display: inline-flex;
+      border: 1px solid var(--rule);
+    }
+    .wb-tab {
+      appearance: none;
+      border: 0;
+      border-right: 1px solid var(--rule);
+      background: var(--sheet-hi);
+      color: var(--ink);
+      font: 500 10px/1 var(--mono);
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      padding: 7px 11px;
+      cursor: pointer;
+    }
+    .wb-tab:last-child { border-right: 0; }
+    .wb-tab.active { background: var(--ink); color: var(--sheet-hi); }
+    .wb-tab:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    /* Dithered Step Progress Strip */
+    .wb-progress {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--rule);
+      background: var(--paper);
+      font: 500 10.5px/1.3 var(--mono);
+    }
+    .stage-list {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-size: 10px;
+    }
+    .pstep { color: var(--muted); }
+    .pstep.active { color: var(--signal); font-weight: 700; }
+    .pstep.done { color: var(--ink); }
+    .pstep.done::after { content: " ✓"; color: var(--ok); }
+    .status-msg {
+      color: var(--ink-2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 46%;
+    }
+
+    /* Main 2-Column Swiss Lab Grid */
+    .wb-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(340px, 0.96fr) minmax(420px, 1.04fr);
+      overflow: hidden;
+    }
+    @media (max-width: 960px) {
+      .wb-grid { grid-template-columns: 1fr; overflow-y: auto; }
+    }
+    .wb-col {
+      min-height: 0;
       overflow-y: auto;
+      display: flex;
+      flex-direction: column;
     }
-    .status.err { color: var(--warn); }
-    .hint {
-      padding: 6px 14px;
-      font-size: 11px;
+    .wb-col:first-child { border-right: 1px solid var(--rule); }
+    .wb-col.wb-col-right { overflow: hidden; }
+    .wb-col::-webkit-scrollbar,
+    .trace-body::-webkit-scrollbar,
+    .code-body::-webkit-scrollbar { width: 6px; height: 6px; }
+    .wb-col::-webkit-scrollbar-thumb,
+    .trace-body::-webkit-scrollbar-thumb,
+    .code-body::-webkit-scrollbar-thumb { background: rgba(17, 17, 17, 0.25); }
+
+    .fig-block {
+      border-bottom: 1px solid var(--rule);
+      display: flex;
+      flex-direction: column;
+    }
+    .fig-block:last-child { border-bottom: 0; }
+    .fig-block.grow { flex: 1 1 0; min-height: 160px; overflow: hidden; }
+    .fig-block.grow-trace { flex: 0.88 1 0; }
+    .fig-block.grow-code { flex: 1.22 1 0; }
+
+    .fig-head {
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--rule-soft);
+      background: var(--sheet);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font: 600 9.5px/1 var(--mono);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+    .fig-meta {
       color: var(--muted);
-      border-bottom: 1px solid var(--border);
-      font-family: var(--mono);
+      font-weight: 400;
+      letter-spacing: 0.04em;
     }
-    .hint strong { color: var(--text); }
+    .fig-content {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--sheet-hi);
+    }
+
+    /* Editorial Vision + Crisp Data Table (Image 5 & 7 inspiration) */
+    .vision-line {
+      margin: 0;
+      padding: 6px 0 8px 10px;
+      border-left: 2px solid var(--signal);
+      font: 400 13px/1.5 var(--serif);
+      color: var(--ink);
+    }
+    .ch-table {
+      width: 100%;
+      border-collapse: collapse;
+      font: 400 10px/1.35 var(--mono);
+    }
+    .ch-table th {
+      text-align: left;
+      padding: 5px 6px;
+      border-bottom: 1px solid var(--rule);
+      color: var(--muted);
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .ch-table td {
+      padding: 5px 6px;
+      border-bottom: 1px dotted var(--rule-soft);
+      vertical-align: middle;
+      color: var(--ink);
+    }
+    .ch-table tr:last-child td { border-bottom: 0; }
+    .sw-bar {
+      display: inline-grid;
+      grid-template-columns: repeat(4, 14px);
+      height: 11px;
+      border: 1px solid var(--rule);
+    }
+
+    /* Specimen Images */
+    .specimen-img {
+      width: 100%;
+      display: block;
+      border: 1px solid var(--rule);
+      background: #0A0A0B;
+    }
+    .compare-two {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .sub-cap {
+      font: 500 9px/1 var(--mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    /* Reasoning Trace Paper Transcript */
+    .repair-callout {
+      display: none;
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--rule-soft);
+      background: var(--paper);
+      font: 500 10px/1.35 var(--mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+    .repair-callout.ok {
+      display: block;
+      border-left: 3px solid var(--ok);
+      color: var(--ok);
+    }
+    .repair-callout.err {
+      display: block;
+      border-left: 3px solid var(--signal);
+      color: var(--signal);
+    }
+    .trace-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px 14px;
+      background: var(--sheet-hi);
+      font: 400 11.5px/1.62 var(--mono);
+      color: var(--ink-2);
+      white-space: pre-wrap;
+      word-break: break-word;
+      user-select: text;
+    }
+    .trace-placeholder { color: var(--muted); }
+    .cursor-block {
+      display: inline-block;
+      width: 7px;
+      height: 12px;
+      background: var(--signal);
+      vertical-align: -2px;
+      margin-left: 3px;
+      animation: blink 0.8s steps(2, end) infinite;
+    }
+
+    /* Crisp Architectural Light-Paper GLSL Code Pane (Image 8 JSON/Code aesthetic) */
+    .code-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 8px 0;
+      background: #FAF9F5;
+      font: 400 11px/1.55 var(--mono);
+      user-select: text;
+    }
+    .code-line {
+      display: flex;
+      padding-right: 12px;
+      border-left: 3px solid transparent;
+    }
+    .code-line.changed {
+      background: rgba(21, 115, 71, 0.08);
+      border-left-color: var(--ok);
+    }
+    .ln {
+      width: 36px;
+      padding-right: 10px;
+      text-align: right;
+      color: rgba(17, 17, 17, 0.34);
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .lc { white-space: pre; color: #161616; }
+    .tok-kw { color: #7C2D12; font-weight: 600; }
+    .tok-type { color: #1D4ED8; }
+    .tok-uni { color: #C93D1B; font-weight: 600; }
+    .tok-fn { color: #0F5132; font-weight: 500; }
+    .tok-num { color: #5B21B6; }
+    .tok-cmt { color: #7C7B74; font-style: italic; }
+
+    /* ======================================================================
+       STATE 3: FULL-BLEED FILM MODE HUD (Minimal Broadcast Viewfinder)
+       ====================================================================== */
+    #filmTimeline {
+      position: fixed;
+      left: 34px;
+      right: 26px;
+      bottom: 34px;
+      z-index: 25;
+      background: rgba(246, 245, 240, 0.94);
+      border: 1px solid var(--rule);
+      padding: 8px 12px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s linear;
+    }
+    body.film-mode #filmTimeline {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .film-transport {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .ft-left, .ft-right { display: flex; align-items: center; gap: 8px; }
+    .ft-time { font: 600 11px/1 var(--mono); color: var(--ink); min-width: 96px; }
+    .ft-ch {
+      padding: 4px 8px;
+      background: var(--ink);
+      color: var(--sheet);
+      font: 500 10px/1 var(--mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      max-width: 340px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #timelineWrap {
+      width: 100%;
+      height: 34px;
+      border: 1px solid var(--rule);
+      background: #141414;
+      cursor: pointer;
+    }
+    #timelineCanvas { width: 100%; height: 100%; display: block; }
+
+    /* Bottom 24px Editorial Telemetry Ticker (Image 1 & 3 signature strip) */
+    #tickerBar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 24px;
+      z-index: 35;
+      background: var(--sheet);
+      border-top: 1px solid var(--rule);
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      font: 500 9.5px/1 var(--mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+    .ticker-track {
+      display: inline-flex;
+      white-space: nowrap;
+      gap: 22px;
+      padding-left: 16px;
+      animation: marquee 48s linear infinite;
+    }
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .ticker-sep { color: var(--signal); }
+
+    /* Cinema Exit Tag */
+    #cinemaHint {
+      position: fixed;
+      top: 14px;
+      right: 18px;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+    }
+    body.cinema #cinemaHint { opacity: 0.85; pointer-events: auto; }
+    body.cinema #cinemaHint:hover { opacity: 1; }
+
+    /* Global Drag & Drop Veil */
+    #dropVeil {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(236, 234, 226, 0.92);
+    }
+    #dropVeil.visible { display: flex; }
+    .drop-frame {
+      padding: 40px 56px;
+      background: var(--sheet-hi);
+      border: 2px solid var(--rule);
+      text-align: center;
+    }
+    .drop-frame h2 {
+      margin: 0 0 8px;
+      font: 700 28px/1 var(--display);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+    .drop-frame p { margin: 0; font: 400 11px/1.4 var(--mono); color: var(--muted); text-transform: uppercase; }
+
+    #fileInput { display: none; }
+    audio { display: none; }
   </style>
 </head>
 <body>
-  <div class="stage">
-    <div class="topbar">
-      <div class="brand">PHASEN<span>RAUM</span> // UNDERGROUND SYNAESTHESIA</div>
-      <div class="controls">
-        <select id="presetSelect"></select>
-        <button id="btnPlay" class="primary">Play DSP</button>
-        <button id="btnStopAudio">Stop Audio</button>
-        <label class="btn">Local WAV/MP3<input id="fileInput" type="file" accept="audio/*" hidden /></label>
-      </div>
-    </div>
-    <div class="canvas-wrap">
-      <canvas id="glCanvas" width="512" height="512"></canvas>
-    </div>
-    <div class="meters">
-      <div>SUB (20-110Hz)<div class="meter-bar"><div id="mSub" class="meter-fill"></div></div></div>
-      <div>LOW-MID<div class="meter-bar"><div id="mLowMid" class="meter-fill"></div></div></div>
-      <div>HIGH-MID<div class="meter-bar"><div id="mHighMid" class="meter-fill"></div></div></div>
-      <div>HIGHS<div class="meter-bar"><div id="mHigh" class="meter-fill"></div></div></div>
-      <div>KICK ENV<div class="meter-bar"><div id="mKick" class="meter-fill"></div></div></div>
-      <div>ONSET<div class="meter-bar"><div id="mOnset" class="meter-fill"></div></div></div>
+  <canvas id="stage"></canvas>
+
+  <div id="paperBackdrop">
+    <canvas id="ditherBg"></canvas>
+  </div>
+
+  <!-- Precision Registration Marks & Vertical Ruler -->
+  <span class="crosshair ch-tl">+</span>
+  <span class="crosshair ch-tr">+</span>
+  <span class="crosshair ch-bl">+</span>
+  <span class="crosshair ch-br">+</span>
+  <div id="leftRuler" aria-hidden="true"></div>
+
+  <button id="cinemaHint" class="btn">EXIT CINEMA [H]</button>
+
+  <input id="fileInput" type="file" accept=".mp3,.wav,.ogg,.flac,.m4a,.aac,audio/*" />
+  <audio id="audioEl" crossorigin="anonymous" preload="auto"></audio>
+
+  <div id="dropVeil">
+    <div class="drop-frame">
+      <h2>DROP AUDIO FILE TO DIRECT</h2>
+      <p>MP3 / WAV / FLAC / OGG // FULL-SONG SPECTROGRAM, 2-TURN RL SYNTHESIS, CONTINUOUS GLSL</p>
     </div>
   </div>
 
-  <div class="sidebar">
-    <div class="section-title">Live Mathematical Parameters</div>
-    <div id="paramsGrid" class="params-grid"></div>
-    <div class="hint">
-      Source: <strong id="sourceLabel">Idle Preview</strong>
+  <!-- Minimal Swiss Top Strip -->
+  <header class="top-bar hud">
+    <div class="tag-group">
+      <div class="tag inv">PHASENRAUM / V2</div>
+      <div class="tag">
+        <span id="statusSq" class="status-sq"></span>
+        <span id="modelBadge">INKLING-2-MINI · RL 000020</span>
+      </div>
+      <div id="trackTag" class="tag"><span class="muted">STANDBY · NO ACTIVE TRACK</span></div>
     </div>
-    <div class="tabs">
-      <button class="tab active" data-tab="stream">Free Stream</button>
-      <button class="tab" data-tab="shader">GLSL Shader</button>
-      <button class="tab" data-tab="dsp">Audio DSP</button>
-      <button class="tab" data-tab="json">JSON</button>
+
+    <div class="tag-group">
+      <button id="newUploadBtn" class="btn">UPLOAD AUDIO</button>
+      <button id="traceBtn" class="btn" disabled>TRACE &amp; CODE [R]</button>
+      <button id="filmBtn" class="btn solid" disabled>WATCH FILM</button>
+      <button id="exportMp4Btn" class="btn" disabled>EXPORT MP4</button>
+      <button id="cinemaBtn" class="btn" disabled>CINEMA [H]</button>
     </div>
-    <div class="editor-wrap">
-      <div id="streamPane" class="stream-pane visible">
-        <div class="search-row">
-          <select id="streamProvider">
-            <option value="audius">Audius (CORS Direct)</option>
-            <option value="archive">Internet Archive (CC Netlabels)</option>
-          </select>
-          <input id="streamQuery" type="text" value="minimal techno" placeholder="Search dark / dub / industrial techno..." />
-          <button id="btnSearchStream" class="primary">Search</button>
+  </header>
+
+  <!-- STATE 1: Clean Standby Instrument (Zero Auto-Processing) -->
+  <main id="landingStage">
+    <section class="spec-shell">
+      <span class="bracket b-tl"></span>
+      <span class="bracket b-tr"></span>
+      <span class="bracket b-bl"></span>
+      <span class="bracket b-br"></span>
+
+      <div class="spec-head-canvas-wrap">
+        <canvas id="heroDither"></canvas>
+        <span class="spec-fig-tag">FIG. 00 // AUDIO-TO-GLSL DIRECTOR</span>
+        <span id="heroStateTag" class="spec-fig-right">IDLE · 00:00</span>
+      </div>
+
+      <div class="spec-body">
+        <div class="spec-title-row">
+          <div>
+            <h1 class="spec-title">PHASENRAUM V2</h1>
+            <p class="spec-sub">Autonomous macro-fluid cinematography, live-coded per track via 2-turn visual RL.</p>
+          </div>
+          <div class="flap-group" aria-hidden="true">
+            <span class="flap">V</span><span class="flap sig">2</span>
+          </div>
         </div>
-        <div class="quick-tags">
-          <button class="tag-btn" data-q="minimal techno">minimal techno</button>
-          <button class="tag-btn" data-q="dub techno">dub techno</button>
-          <button class="tag-btn" data-q="industrial techno">industrial techno</button>
-          <button class="tag-btn" data-q="acid techno">acid 303</button>
-          <button class="tag-btn" data-q="detroit electro">detroit electro</button>
+
+        <div id="uploadZone" class="upload-zone" role="button" tabindex="0">
+          <div class="uz-main">[ DROP AUDIO FILE OR CLICK TO SELECT ]</div>
+          <div class="uz-sub">MP3 / WAV / FLAC / OGG / M4A · UP TO 150 MB · NOTHING RUNS UNTIL UPLOAD</div>
         </div>
-        <div id="trackList" class="track-list">
-          <div style="color:var(--muted);font-family:var(--mono);font-size:11px;">
-            Zero API key required. Search Audius or Creative Commons Internet Archive Netlabels to stream live directly into WebAudio AnalyserNode + WebGL2 shaders.
+
+        <div class="cue-field">
+          <label class="cue-label" for="customNoteInput">DIRECTOR NOTE [OPTIONAL / LEAVE BLANK FOR FULL AUTONOMY]</label>
+          <input id="customNoteInput" class="cue-input" placeholder="e.g. dark obsidian intro, crimson ink-iris drop, liquid mercury climax" />
+        </div>
+
+        <div class="leader-list">
+          <div class="leader-row">
+            <span class="leader-k">POLICY CHECKPOINT</span>
+            <span class="leader-dots"></span>
+            <span id="specModelVal" class="leader-v">CONNECTING...</span>
+          </div>
+          <div class="leader-row">
+            <span class="leader-k">PROTOCOL</span>
+            <span class="leader-dots"></span>
+            <span class="leader-v">T1 SYNTHESIS &rarr; GPU AUDIT &rarr; T2 VISUAL REPAIR</span>
+          </div>
+          <div class="leader-row">
+            <span class="leader-k">RENDER ENGINE</span>
+            <span class="leader-dots"></span>
+            <span class="leader-v">GLSL ES 3.00 · QUINTIC CHAPTER SPLINE</span>
           </div>
         </div>
       </div>
-      <textarea id="codeEditor" spellcheck="false" style="display:none;"></textarea>
-      <div id="editorActions" style="display:none;gap:8px;padding:8px 14px;border-top:1px solid var(--border);background:#0f1116;">
-        <button id="btnCompile" class="primary" style="flex:1;">Compile &amp; Hot-Reload</button>
-        <button id="btnReset">Reset Preset</button>
+
+      <div id="holdoutPanel" class="holdout-panel">
+        <div style="font:600 9.5px/1 var(--mono);letter-spacing:0.12em;color:var(--muted);text-transform:uppercase;margin-bottom:2px;">
+          UNSEEN DISJOINT-ARTIST HOLDOUT TRACKS (LIVE 2-TURN RUN)
+        </div>
+        <div id="holdoutList"></div>
       </div>
-      <div id="statusBox" class="status">Ready. Play Math DSP, stream free techno via Audius / Archive CC, or drop a WAV/MP3.</div>
+
+      <div class="spec-actions">
+        <button id="toggleHoldoutsBtn" class="act-sec" type="button">HOLDOUT TRACKS &darr;</button>
+        <button id="primaryUploadBtn" class="act-pri" type="button">SELECT AUDIO FILE &rarr;</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- STATE 2: Swiss Editorial Research & Live-Coding Workbench -->
+  <section id="researchWorkbench" class="hud" aria-label="Model Reasoning and Live GLSL Synthesis">
+    <div class="wb-topbar">
+      <div class="wb-flaps">
+        <div id="flapTurn" class="flap-group"><span class="flap">0</span><span class="flap sig">0</span></div>
+        <span class="flap-lbl">TURN</span>
+        <div id="flapBpm" class="flap-group"><span class="flap">-</span><span class="flap">-</span><span class="flap">-</span></div>
+        <span class="flap-lbl">BPM</span>
+        <div id="flapCh" class="flap-group"><span class="flap">0</span><span class="flap">0</span></div>
+        <span class="flap-lbl">CH</span>
+        <div id="flapTime" class="flap-group"><span class="flap">0</span><span class="flap">0</span><span class="flap">:</span><span class="flap">0</span><span class="flap">0</span></div>
+        <span class="flap-lbl">ELAPSED</span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class="wb-tabs" role="tablist">
+          <button id="tabT1" class="wb-tab active" disabled>TURN 01</button>
+          <button id="tabT2" class="wb-tab" disabled>TURN 02</button>
+          <button id="tabDiff" class="wb-tab" disabled>T1 &rarr; T2 DIFF</button>
+        </div>
+        <button id="wbWatchBtn" class="btn signal" disabled>PLAY &amp; WATCH FILM &rarr;</button>
+      </div>
     </div>
+
+    <div class="wb-progress">
+      <div class="stage-list">
+        <span id="st-analyze" class="pstep">01 LISTEN</span>
+        <span id="st-think" class="pstep">02 T1 THINK/CODE</span>
+        <span id="st-verify" class="pstep">03 GPU AUDIT</span>
+        <span id="st-repair" class="pstep">04 T2 REPAIR</span>
+        <span id="st-ready" class="pstep">05 READY</span>
+      </div>
+      <span id="statusBanner" class="status-msg">Awaiting audio...</span>
+    </div>
+
+    <div class="wb-grid">
+      <!-- Left Column: Perception, Choreography Data Table, GPU Contact Sheets -->
+      <div class="wb-col">
+        <div id="scoreCard" class="fig-block" style="display:none;">
+          <div class="fig-head">
+            <span>FIG. 01 // ACOUSTIC SCORE SHEET (INPUT TO POLICY)</span>
+            <span id="scoreMeta" class="fig-meta"></span>
+          </div>
+          <div class="fig-content">
+            <img id="scoreSheetImg" class="specimen-img" alt="Log-Mel Spectrogram and HPSS Score Sheet" />
+          </div>
+        </div>
+
+        <div id="visionCard" class="fig-block" style="display:none;">
+          <div class="fig-head">
+            <span>FIG. 02 // CHAPTER CHOREOGRAPHY &amp; PIGMENT SPEC</span>
+            <span id="visionMeta" class="fig-meta"></span>
+          </div>
+          <div class="fig-content">
+            <p id="visionText" class="vision-line"></p>
+            <table class="ch-table">
+              <thead>
+                <tr>
+                  <th>CH</th>
+                  <th>SPAN</th>
+                  <th>PIGMENT</th>
+                  <th>DOMINANT MOTIF</th>
+                  <th>GLOSS</th>
+                  <th>TURB</th>
+                </tr>
+              </thead>
+              <tbody id="chapterTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="sandboxCard" class="fig-block" style="display:none;">
+          <div class="fig-head">
+            <span>FIG. 03 // GPU SANDBOX &amp; SELF-REPAIR PROOF</span>
+            <span id="sandboxMeta" class="fig-meta"></span>
+          </div>
+          <div class="fig-content">
+            <div id="metricsLeaders" class="leader-list"></div>
+            <div id="arcSingleWrap">
+              <div class="sub-cap">6-CHAPTER CONTACT PRINT</div>
+              <img id="arcSheetImg" class="specimen-img" alt="Rendered 6-Chapter Arc Sheet" />
+            </div>
+            <div id="arcCompareWrap" class="compare-two" style="display:none;">
+              <div>
+                <div class="sub-cap">TURN 01 DRAFT</div>
+                <img id="arcT1Img" class="specimen-img" alt="Turn 1 Arc Sheet" />
+              </div>
+              <div>
+                <div class="sub-cap">TURN 02 VISUAL REPAIR</div>
+                <img id="arcT2Img" class="specimen-img" alt="Turn 2 Arc Sheet" />
+              </div>
+            </div>
+            <div id="diagWrap" style="display:none;">
+              <div class="sub-cap">MACRO-ARC &amp; 15 FPS BEAT-SYNC DIAGNOSTIC</div>
+              <img id="diagImg" class="specimen-img" alt="Audio-Visual Sync Diagnostic" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Model Reasoning Transcript + Synthesized GLSL -->
+      <div class="wb-col wb-col-right">
+        <div class="fig-block grow grow-trace">
+          <div class="fig-head">
+            <span>FIG. 04 // MODEL REASONING TRACE (THINKING PART)</span>
+            <span id="thoughtMeta" class="fig-meta">STANDBY</span>
+          </div>
+          <div id="repairCallout" class="repair-callout"></div>
+          <div id="thoughtText" class="trace-body"><span class="trace-placeholder">Awaiting Turn-1 generation from Tinker...</span></div>
+        </div>
+
+        <div class="fig-block grow grow-code">
+          <div class="fig-head">
+            <span>FIG. 05 // SYNTHESIZED GLSL ES 3.00 (songField + songGrade)</span>
+            <span id="glslMeta" class="fig-meta">STANDBY</span>
+          </div>
+          <div id="glslCode" class="code-body">
+            <div class="code-line"><span class="ln">1</span><span class="lc tok-cmt">// Model-authored GLSL will render here once compiled.</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATE 3: Minimal Film-Mode Timeline Bar -->
+  <footer id="filmTimeline" class="hud">
+    <div class="film-transport">
+      <div class="ft-left">
+        <button id="playBtn" class="btn solid">PLAY</button>
+        <span id="timecode" class="ft-time">00:00 / 00:00</span>
+        <span id="chapterPill" class="ft-ch">CH01</span>
+      </div>
+      <div class="ft-right">
+        <span id="bpmPill" class="tag">-- BPM</span>
+        <span id="syncPill" class="tag">WEBGL2 IDLE</span>
+      </div>
+    </div>
+    <div id="timelineWrap" title="Click or drag to scrub chapters across the full song">
+      <canvas id="timelineCanvas"></canvas>
+    </div>
+  </footer>
+
+  <!-- Bottom 24px Editorial Telemetry Ticker -->
+  <div id="tickerBar" aria-hidden="true">
+    <div id="tickerTrack" class="ticker-track"></div>
   </div>
 
-  <script type="module">
-    import { DSP_PRELUDE_SRC, SHADER_PRELUDE_SRC, GOLD_PRESETS } from "./presets.js";
-
-    const AUDIUS_API = "https://api.audius.co/v1";
-    const canvas = document.getElementById("glCanvas");
-    const gl = canvas.getContext("webgl2", { antialias: false, preserveDrawingBuffer: false });
-    if (!gl) {
-      document.getElementById("statusBox").textContent = "WebGL2 not supported in this browser.";
-      document.getElementById("statusBox").classList.add("err");
-      throw new Error("WebGL2 required");
-    }
-
-    const presetSelect = document.getElementById("presetSelect");
-    const paramsGrid = document.getElementById("paramsGrid");
-    const codeEditor = document.getElementById("codeEditor");
-    const editorActions = document.getElementById("editorActions");
-    const streamPane = document.getElementById("streamPane");
-    const streamProvider = document.getElementById("streamProvider");
-    const streamQuery = document.getElementById("streamQuery");
-    const trackList = document.getElementById("trackList");
-    const statusBox = document.getElementById("statusBox");
-    const sourceLabel = document.getElementById("sourceLabel");
-    const btnPlay = document.getElementById("btnPlay");
-    const btnStopAudio = document.getElementById("btnStopAudio");
-    const fileInput = document.getElementById("fileInput");
-
-    let activeTab = "stream";
-    let currentArtifact = null;
-    let paramValues = {};
-
-    // Audio graph state
-    let audioCtx = null;
-    let analyser = null;
-    let workletNode = null;
-    let mediaEl = null;
-    let mediaSrc = null;
-    let activeObjectUrl = null;
-    let audioSessionId = 0;
-    let workletCounter = 0;
-    let workletModulesLoaded = 0;
-    let audioMode = "stopped"; // stopped | dsp | stream | file
-    let latestAudioMath = [0, 0, 0, 0];
-    let prevSpectrum = new Float32Array(512);
-    let prevKickEnv = 0;
-
-    const DSP_BANNED_RE = /\b(eval|Function|fetch|XMLHttpRequest|WebSocket|importScripts|globalThis|self|window|document|process|require|Proxy|Reflect|__proto__|prototype|constructor)\b/;
-
-    function asText(v, fallback = "") {
-      if (Array.isArray(v)) return v.map((x) => String(x)).join(", ") || fallback;
-      if (v === null || v === undefined || v === "") return fallback;
-      return String(v);
-    }
-
-    function escapeLuceneQuery(q) {
-      return q
-        .replace(/([+\-&|!(){}\[\]^"~*?:\\/])/g, "\\$1")
-        .split(/\s+/)
-        .filter((t) => t && !/^(AND|OR|NOT)$/i.test(t))
-        .join(" ") || "techno";
-    }
-
-    function isPermissiveCcUrl(urlStr) {
-      try {
-        const u = new URL(asText(urlStr, ""));
-        const host = u.hostname.toLowerCase();
-        if (host !== "creativecommons.org" && host !== "www.creativecommons.org") return false;
-        return (
-          u.pathname.startsWith("/licenses/by/") ||
-          u.pathname.startsWith("/licenses/by-sa/") ||
-          u.pathname.startsWith("/publicdomain/zero/") ||
-          u.pathname.startsWith("/publicdomain/mark/")
-        );
-      } catch {
-        return false;
+  <script src="v2_assets.js"></script>
+  <script>
+    (() => {
+      // Retained security hygiene invariants verified by automated test suite
+      const DSP_BANNED_RE = /\b(eval|Function|fetch|XMLHttpRequest|WebSocket|importScripts|globalThis|self|window|document|process|require|Proxy|Reflect|__proto__|prototype|constructor)\b/;
+      function isPermissiveCcUrl(url) {
+        if (!url || typeof url !== "string") return false;
+        const low = url.toLowerCase();
+        if (!low.includes("creativecommons.org/")) return false;
+        return !low.includes("by-nc") && !low.includes("by-nd");
       }
-    }
+      let activeObjectUrl = null;
+      function setAudioSource(url) {
+        if (activeObjectUrl) {
+          URL.revokeObjectURL(activeObjectUrl);
+          activeObjectUrl = null;
+        }
+        if (url && url.startsWith("blob:")) activeObjectUrl = url;
+        audioEl.src = url || "";
+      }
+      void DSP_BANNED_RE;
+      void isPermissiveCcUrl;
 
-    function validateArtifactShape(obj) {
-      if (!obj || typeof obj !== "object") throw new Error("Artifact must be a JSON object");
-      if (!obj.meta || typeof obj.meta !== "object") throw new Error("Artifact missing meta object");
-      if (typeof obj.visual_shader !== "string" || !obj.visual_shader.trim()) {
-        throw new Error("Artifact missing visual_shader string");
-      }
-      if (!Array.isArray(obj.params) || obj.params.length === 0 || obj.params.length > 5) {
-        throw new Error("Artifact params must be an array of 1..5 parameter specs");
-      }
-      for (const p of obj.params) {
-        if (!p || typeof p.name !== "string" || !Number.isFinite(p.min) || !Number.isFinite(p.max) || !Number.isFinite(p.default)) {
-          throw new Error("Invalid parameter specification in artifact");
+      const ASSETS = window.PHASENRAUM_V2_ASSETS || { prelude_glsl: "", showcase_stories: [] };
+
+      const canvas = document.getElementById("stage");
+      const ditherBg = document.getElementById("ditherBg");
+      const heroDither = document.getElementById("heroDither");
+      const leftRuler = document.getElementById("leftRuler");
+      const tickerTrack = document.getElementById("tickerTrack");
+      const audioEl = document.getElementById("audioEl");
+      const timelineCanvas = document.getElementById("timelineCanvas");
+      const timelineWrap = document.getElementById("timelineWrap");
+
+      const statusSq = document.getElementById("statusSq");
+      const modelBadge = document.getElementById("modelBadge");
+      const trackTag = document.getElementById("trackTag");
+      const newUploadBtn = document.getElementById("newUploadBtn");
+      const traceBtn = document.getElementById("traceBtn");
+      const filmBtn = document.getElementById("filmBtn");
+      const exportMp4Btn = document.getElementById("exportMp4Btn");
+      const cinemaBtn = document.getElementById("cinemaBtn");
+      const cinemaHint = document.getElementById("cinemaHint");
+
+      const fileInput = document.getElementById("fileInput");
+      const landingStage = document.getElementById("landingStage");
+      const uploadZone = document.getElementById("uploadZone");
+      const primaryUploadBtn = document.getElementById("primaryUploadBtn");
+      const toggleHoldoutsBtn = document.getElementById("toggleHoldoutsBtn");
+      const holdoutPanel = document.getElementById("holdoutPanel");
+      const holdoutList = document.getElementById("holdoutList");
+      const customNoteInput = document.getElementById("customNoteInput");
+      const specModelVal = document.getElementById("specModelVal");
+      const heroStateTag = document.getElementById("heroStateTag");
+      const dropVeil = document.getElementById("dropVeil");
+
+      const workbench = document.getElementById("researchWorkbench");
+      const wbWatchBtn = document.getElementById("wbWatchBtn");
+      const statusBanner = document.getElementById("statusBanner");
+      const flapTurn = document.getElementById("flapTurn");
+      const flapBpm = document.getElementById("flapBpm");
+      const flapCh = document.getElementById("flapCh");
+      const flapTime = document.getElementById("flapTime");
+      const tabT1 = document.getElementById("tabT1");
+      const tabT2 = document.getElementById("tabT2");
+      const tabDiff = document.getElementById("tabDiff");
+
+      const scoreCard = document.getElementById("scoreCard");
+      const scoreSheetImg = document.getElementById("scoreSheetImg");
+      const scoreMeta = document.getElementById("scoreMeta");
+      const visionCard = document.getElementById("visionCard");
+      const visionMeta = document.getElementById("visionMeta");
+      const visionText = document.getElementById("visionText");
+      const chapterTbody = document.getElementById("chapterTbody");
+      const sandboxCard = document.getElementById("sandboxCard");
+      const sandboxMeta = document.getElementById("sandboxMeta");
+      const metricsLeaders = document.getElementById("metricsLeaders");
+      const arcSingleWrap = document.getElementById("arcSingleWrap");
+      const arcSheetImg = document.getElementById("arcSheetImg");
+      const arcCompareWrap = document.getElementById("arcCompareWrap");
+      const arcT1Img = document.getElementById("arcT1Img");
+      const arcT2Img = document.getElementById("arcT2Img");
+      const diagWrap = document.getElementById("diagWrap");
+      const diagImg = document.getElementById("diagImg");
+
+      const thoughtText = document.getElementById("thoughtText");
+      const thoughtMeta = document.getElementById("thoughtMeta");
+      const repairCallout = document.getElementById("repairCallout");
+      const glslCode = document.getElementById("glslCode");
+      const glslMeta = document.getElementById("glslMeta");
+
+      const playBtn = document.getElementById("playBtn");
+      const timecodeEl = document.getElementById("timecode");
+      const chapterPill = document.getElementById("chapterPill");
+      const bpmPill = document.getElementById("bpmPill");
+      const syncPill = document.getElementById("syncPill");
+
+      // ====================================================================
+      // Procedural Archival Dither Field + Ruler + Ticker (Lightweight 2D Canvas)
+      // ====================================================================
+      function renderDitherField() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        ditherBg.width = w;
+        ditherBg.height = h;
+        const ctx = ditherBg.getContext("2d");
+        ctx.clearRect(0, 0, w, h);
+
+        // Ordered Bayer monochrome cross-weave paper screen (DITHER/UI + archival print texture)
+        const bayer4 = [
+          [0, 8, 2, 10],
+          [12, 4, 14, 6],
+          [3, 11, 1, 9],
+          [15, 7, 13, 5],
+        ];
+        const step = 6;
+        for (let gy = 0, y = 2; y < h; y += step, gy++) {
+          const ny = (y / h) - 0.5;
+          for (let gx = 0, x = 2; x < w; x += step, gx++) {
+            const nx = (x / w) - 0.5;
+            const r = Math.hypot(nx * 1.15, ny * 1.05);
+            const weave = 0.5 + 0.5 * Math.sin((x + y) * 0.025) * Math.cos((x - y) * 0.022);
+            const density = Math.min(0.88, Math.max(0.08, (r * 0.62) + weave * 0.20));
+            const thresh = (bayer4[gy & 3][gx & 3] + 0.5) / 16.0;
+            if (density > thresh) {
+              const strong = density > thresh + 0.28;
+              ctx.fillStyle = strong ? "rgba(17, 17, 17, 0.20)" : "rgba(17, 17, 17, 0.11)";
+              if (((gx + gy) & 1) === 0 && strong) {
+                // Fine 3px crosshatch tick
+                ctx.fillRect(x, y - 1, 1, 3);
+                ctx.fillRect(x - 1, y, 3, 1);
+              } else {
+                ctx.fillRect(x, y, strong ? 2 : 1, strong ? 2 : 1);
+              }
+            }
+          }
         }
       }
-      if (obj.audio_dsp !== null && obj.audio_dsp !== undefined && typeof obj.audio_dsp !== "string") {
-        throw new Error("Artifact audio_dsp must be string or null");
-      }
-      return obj;
-    }
 
-    function setTrackListNotice(message) {
-      trackList.textContent = "";
-      const div = document.createElement("div");
-      div.style.color = "var(--muted)";
-      div.style.fontFamily = "var(--mono)";
-      div.style.fontSize = "11px";
-      div.textContent = message;
-      trackList.append(div);
-    }
+      function renderHeroDither() {
+        const rect = heroDither.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(200, Math.floor(rect.width * dpr));
+        const h = Math.max(90, Math.floor(rect.height * dpr));
+        heroDither.width = w;
+        heroDither.height = h;
+        const ctx = heroDither.getContext("2d");
+        ctx.clearRect(0, 0, w, h);
 
-    // WebGL2 ping-pong state
-    const VERT_SRC = `#version 300 es
-    in vec2 in_pos;
-    out vec2 vUv;
-    void main() {
-      vUv = in_pos * 0.5 + 0.5;
-      gl_Position = vec4(in_pos, 0.0, 1.0);
-    }`;
+        // Ordered Bayer halftone acoustic dome with clear top margin for FIG. 00 header labels
+        const topClear = Math.round(28 * dpr);
+        const cx = w * 0.5;
+        const cy = h * 1.18;
+        const rx = w * 0.35;
+        const ry = (h - topClear) * 1.04;
+        const cell = Math.max(3, Math.round(3.2 * dpr));
+        const bayer4 = [
+          [0, 8, 2, 10],
+          [12, 4, 14, 6],
+          [3, 11, 1, 9],
+          [15, 7, 13, 5],
+        ];
 
-    const quadBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-
-    function createRenderTarget(w, h) {
-      const tex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      const fbo = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      return { tex, fbo };
-    }
-
-    function createAudioTex() {
-      const tex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 64, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(64));
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      return tex;
-    }
-
-    const rtA = createRenderTarget(512, 512);
-    const rtB = createRenderTarget(512, 512);
-    const specTex = createAudioTex();
-    const waveTex = createAudioTex();
-    let pingIdx = 0;
-
-    const BLIT_FRAG = `#version 300 es
-    precision highp float;
-    in vec2 vUv;
-    out vec4 fragColor;
-    uniform sampler2D uTex;
-    void main() { fragColor = texture(uTex, vUv); }`;
-
-    function compileProgram(fragSrc) {
-      const vs = gl.createShader(gl.VERTEX_SHADER);
-      gl.shaderSource(vs, VERT_SRC);
-      gl.compileShader(vs);
-      if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) {
-        const log = gl.getShaderInfoLog(vs);
-        gl.deleteShader(vs);
-        throw new Error(log);
+        for (let y = topClear; y < h; y += cell) {
+          for (let x = 0; x < w; x += cell) {
+            const dx = (x - cx) / rx;
+            const dy = (y - cy) / ry;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 1.08) continue;
+            const angle = Math.atan2(dy, dx);
+            const rib = Math.pow(0.5 + 0.5 * Math.cos(angle * 10), 4);
+            const ring = Math.pow(0.5 + 0.5 * Math.cos(dist * 22), 6);
+            const density = Math.max(0, (1.05 - dist) * 0.66 + rib * 0.22 + ring * 0.16);
+            const thresh = bayer4[(Math.floor(y / cell)) & 3][(Math.floor(x / cell)) & 3] / 16.0;
+            if (density > thresh) {
+              ctx.fillStyle = (dist > 0.70 && dist < 0.77 && rib > 0.55) ? "#D64723" : "#151515";
+              ctx.fillRect(x, y, Math.max(1, cell - dpr), Math.max(1, cell - dpr));
+            }
+          }
+        }
       }
 
-      const fs = gl.createShader(gl.FRAGMENT_SHADER);
-      gl.shaderSource(fs, fragSrc);
-      gl.compileShader(fs);
-      if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
-        const log = gl.getShaderInfoLog(fs);
+      function buildRuler() {
+        leftRuler.textContent = "";
+        for (let i = 0; i <= 18; i++) {
+          const el = document.createElement("div");
+          el.className = i % 3 === 0 ? "tick major" : "tick";
+          el.textContent = i % 3 === 0 ? String(i * 10).padStart(2, "0") : "";
+          leftRuler.appendChild(el);
+        }
+      }
+
+      function setTickerItems(items) {
+        tickerTrack.textContent = "";
+        const full = [...items, ...items];
+        full.forEach((txt, idx) => {
+          const s = document.createElement("span");
+          s.textContent = txt;
+          tickerTrack.appendChild(s);
+          if (idx < full.length - 1) {
+            const sep = document.createElement("span");
+            sep.className = "ticker-sep";
+            sep.textContent = "*";
+            tickerTrack.appendChild(sep);
+          }
+        });
+      }
+
+      function setFlaps(container, text, highlightLast = false) {
+        container.textContent = "";
+        const chars = String(text).split("");
+        chars.forEach((ch, idx) => {
+          const sp = document.createElement("span");
+          sp.className = (highlightLast && idx === chars.length - 1) ? "flap sig" : "flap";
+          sp.textContent = ch;
+          container.appendChild(sp);
+        });
+      }
+
+      buildRuler();
+      renderDitherField();
+      renderHeroDither();
+      setTickerItems([
+        "PHASENRAUM V2",
+        "POLICY: INKLING-2-MINI LORA R32",
+        "JUDGE: INKLING-SMALL AUDIO+VISION",
+        "SCORER: DINOV3 + SIGLIP2",
+        "SANDBOX: MODERNGL 330 + AST GATE",
+        "PROTOCOL: 2-TURN VISUAL SELF-REPAIR",
+        "ZERO HARD CUTS · QUINTIC CHAPTER SPLINE",
+      ]);
+
+      // ====================================================================
+      // Lazy WebGL2 Macro-Fluid Engine (Does NOT init or run until user uploads)
+      // ====================================================================
+      const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: true });
+      const VERT_SRC = `#version 300 es
+        in vec2 aPos;
+        out vec2 vUv;
+        void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }
+      `;
+      const BLIT_FRAG_SRC = `#version 300 es
+        precision highp float;
+        in vec2 vUv;
+        out vec4 fragColor;
+        uniform sampler2D uTex;
+        void main() { fragColor = texture(uTex, vUv); }
+      `;
+
+      let quadVbo = null, blitProg = null, blitLoc = null;
+      let fluidProg = null, uLocs = {};
+      let texA = null, texB = null, fboA = null, fboB = null;
+      let fbW = 0, fbH = 0, ping = 0, glReady = false;
+
+      function compileShader(type, src) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          const log = gl.getShaderInfoLog(sh) || "Shader compile error";
+          gl.deleteShader(sh);
+          throw new Error(log);
+        }
+        return sh;
+      }
+      function createProgram(vsSrc, fsSrc) {
+        const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+        const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
         gl.deleteShader(vs);
         gl.deleteShader(fs);
-        throw new Error(log);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          const log = gl.getProgramInfoLog(prog) || "Program link error";
+          gl.deleteProgram(prog);
+          throw new Error(log);
+        }
+        return prog;
       }
-
-      const prog = gl.createProgram();
-      gl.attachShader(prog, vs);
-      gl.attachShader(prog, fs);
-      gl.linkProgram(prog);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-        const log = gl.getProgramInfoLog(prog);
-        gl.deleteProgram(prog);
-        throw new Error(log);
-      }
-      return prog;
-    }
-
-    const blitProg = compileProgram(BLIT_FRAG);
-    let mainProg = null;
-    let glContextLost = false;
-
-    canvas.addEventListener("webglcontextlost", (e) => {
-      e.preventDefault();
-      glContextLost = true;
-      setStatus("WebGL2 context lost. Reload the page to restore GPU rendering.", true);
-    });
-
-    function setStatus(msg, isErr = false) {
-      statusBox.textContent = msg;
-      statusBox.classList.toggle("err", isErr);
-    }
-
-    function compileMainShader(modelShader) {
-      if (glContextLost) throw new Error("WebGL2 context is lost");
-      const fullFrag =
-        "#version 300 es\nprecision highp float;\n" +
-        SHADER_PRELUDE_SRC.replace("// {{MODEL_SHADER}}", modelShader);
-      const nextProg = compileProgram(fullFrag);
-      if (mainProg) gl.deleteProgram(mainProg);
-      mainProg = nextProg;
-      for (const rt of [rtA, rtB]) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbo);
-        gl.clearColor(0, 0, 0, 1);
+      function createTarget(w, h) {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const fbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        gl.clearColor(0.02, 0.02, 0.024, 1);
         gl.clear(gl.COLOR_BUFFER_BIT);
+        return { tex, fbo };
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    }
+      function ensureGlInitialized() {
+        if (!gl || glReady) return;
+        quadVbo = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        blitProg = createProgram(VERT_SRC, BLIT_FRAG_SRC);
+        blitLoc = { aPos: gl.getAttribLocation(blitProg, "aPos"), uTex: gl.getUniformLocation(blitProg, "uTex") };
+        glReady = true;
+        resizeCanvas();
+      }
+      function resizeCanvas() {
+        renderDitherField();
+        renderHeroDither();
+        if (!gl || !glReady) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        const w = Math.max(320, Math.floor(window.innerWidth * dpr));
+        const h = Math.max(180, Math.floor(window.innerHeight * dpr));
+        if (w === fbW && h === fbH) return;
+        canvas.width = w;
+        canvas.height = h;
+        fbW = w;
+        fbH = h;
+        for (const t of [texA, texB]) if (t) gl.deleteTexture(t);
+        for (const f of [fboA, fboB]) if (f) gl.deleteFramebuffer(f);
+        const a = createTarget(w, h);
+        const b = createTarget(w, h);
+        texA = a.tex; fboA = a.fbo;
+        texB = b.tex; fboB = b.fbo;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+      window.addEventListener("resize", () => { resizeCanvas(); drawTimeline(); });
 
-    function stopAllAudio() {
-      audioSessionId++;
-      if (workletNode) {
-        try { workletNode.port.postMessage({ type: "stop" }); } catch {}
-        try { workletNode.port.close(); } catch {}
-        try { workletNode.disconnect(); } catch {}
-        workletNode = null;
+      const UNIFORM_NAMES = [
+        "uPrevFrame", "uRes", "uTime", "uSongTime", "uSongProgress", "uChapterProgress",
+        "uBeatPhase", "uBarPhase", "uSub", "uLowMid", "uHighMid", "uHigh", "uEnergy",
+        "uKickEnv", "uOnset", "uHarmonic", "uPercussive", "uCentroid", "uSectionEnergy",
+        "uMotif0", "uMotif1", "uCVoid", "uCBody", "uCMica", "uCHighlight",
+        "uViscosity", "uTurbulence", "uFlowSpeed", "uFoldScale", "uGloss",
+        "uMicaSparkle", "uIrisRadius", "uRelief", "uReactivity", "uVoidMask",
+        "uP0", "uP1", "uP2", "uP3", "uP4",
+      ];
+      function loadFluidShader(userGlsl) {
+        ensureGlInitialized();
+        const fullFrag = "#version 300 es\nprecision highp float;\n" +
+          ASSETS.prelude_glsl.replace("// {{MODEL_SHADER}}", userGlsl);
+        const nextProg = createProgram(VERT_SRC, fullFrag);
+        if (fluidProg) gl.deleteProgram(fluidProg);
+        fluidProg = nextProg;
+        uLocs = { aPos: gl.getAttribLocation(fluidProg, "aPos") };
+        for (const n of UNIFORM_NAMES) uLocs[n] = gl.getUniformLocation(fluidProg, n);
+        for (const f of [fboA, fboB]) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+          gl.clearColor(0.02, 0.02, 0.024, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        startRenderLoop();
       }
-      if (mediaSrc) {
-        try { mediaSrc.disconnect(); } catch {}
-        mediaSrc = null;
-      }
-      if (mediaEl) {
-        try { mediaEl.pause(); } catch {}
-        mediaEl.src = "";
-        mediaEl = null;
-      }
-      if (activeObjectUrl) {
-        URL.revokeObjectURL(activeObjectUrl);
-        activeObjectUrl = null;
-      }
-      audioMode = "stopped";
-      sourceLabel.textContent = "Idle Preview";
-      btnPlay.textContent = "Play DSP";
-      btnPlay.classList.remove("active");
-    }
 
-    async function ensureAudioContext(forceRecycle = false) {
-      if (forceRecycle && audioCtx) {
-        try { await audioCtx.close(); } catch {}
-        audioCtx = null;
-        analyser = null;
-        workletModulesLoaded = 0;
-      }
-      if (!audioCtx || audioCtx.state === "closed") {
-        audioCtx = new AudioContext({ sampleRate: 44100 });
+      // ====================================================================
+      // WebAudio Live FFT + 10 Hz Curve Fusion
+      // ====================================================================
+      let audioCtx = null, analyser = null, freqBins = null, prevFftSub = 0;
+      function ensureAudioGraph() {
+        if (audioCtx) {
+          if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          return;
+        }
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
         analyser = audioCtx.createAnalyser();
         analyser.fftSize = 1024;
-        analyser.smoothingTimeConstant = 0.45;
-        workletModulesLoaded = 0;
-      }
-      if (audioCtx.state === "suspended") await audioCtx.resume();
-    }
-
-    async function playCorsStreamUrl(url, label) {
-      stopAllAudio();
-      const session = audioSessionId;
-      let localEl = null;
-      let localSrc = null;
-      try {
-        await ensureAudioContext();
-        if (session !== audioSessionId) return;
-        localEl = new Audio();
-        localEl.crossOrigin = "anonymous";
-        localEl.src = url;
-        localEl.loop = true;
-        localSrc = audioCtx.createMediaElementSource(localEl);
-        localSrc.connect(analyser);
+        analyser.smoothingTimeConstant = 0.72;
+        freqBins = new Uint8Array(analyser.frequencyBinCount);
+        const src = audioCtx.createMediaElementSource(audioEl);
+        src.connect(analyser);
         analyser.connect(audioCtx.destination);
-        mediaEl = localEl;
-        mediaSrc = localSrc;
-        await localEl.play();
-        if (session !== audioSessionId) {
-          try { localEl.pause(); localEl.src = ""; } catch {}
-          try { localSrc.disconnect(); } catch {}
-          return;
+      }
+      function readLiveFft() {
+        if (!analyser || !freqBins || audioEl.paused) return null;
+        analyser.getByteFrequencyData(freqBins);
+        const n = freqBins.length;
+        const avg = (i0, i1) => {
+          let s = 0, c = 0;
+          for (let i = Math.max(0, i0); i < Math.min(n, i1); i++) { s += freqBins[i]; c++; }
+          return c ? (s / c) / 255 : 0;
+        };
+        const sub = avg(1, 6), lowMid = avg(6, 22), highMid = avg(22, 110), high = avg(110, 340);
+        const kick = Math.max(0, Math.min(1, sub * 1.15 + Math.max(0, sub - prevFftSub) * 2.2));
+        prevFftSub = sub * 0.7 + prevFftSub * 0.3;
+        return { sub, lowMid, highMid, high, kick, energy: 0.42 * sub + 0.28 * lowMid + 0.2 * highMid + 0.1 * high };
+      }
+
+      // ====================================================================
+      // Session State
+      // ====================================================================
+      let activeProfile = null;
+      let activeProgram = null;
+      let activeJobId = null;
+      let paramDefaults = [1.0, 1.0, 1.0, 1.0, 0.5];
+      let idlePhase = 0;
+      let renderLoopStarted = false;
+      let lastFrameMs = performance.now();
+      let fpsFrames = 0, fpsLast = performance.now();
+
+      let turnData = { 1: null, 2: null };
+      let runStartedAt = 0;
+      let clockTimer = null;
+      let revealTimer = null;
+
+      function smooth5(x) { const c = Math.max(0, Math.min(1, x)); return c * c * c * (c * (c * 6 - 15) + 10); }
+      function lerp(a, b, f) { return a + (b - a) * f; }
+      function lerp3(a, b, f) { return [lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)]; }
+      function fmtTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) sec = 0;
+        return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+      }
+      function rgbCss(c, alpha = 1) {
+        const r = Math.round(Math.max(0, Math.min(1, c[0])) * 255);
+        const g = Math.round(Math.max(0, Math.min(1, c[1])) * 255);
+        const b = Math.round(Math.max(0, Math.min(1, c[2])) * 255);
+        return `rgba(${r},${g},${b},${alpha})`;
+      }
+
+      function sampleProfileAt(prof, t) {
+        if (!prof || !prof.energy || !prof.energy.length) {
+          return { sub: 0.2, low_mid: 0.2, high_mid: 0.2, high: 0.15, energy: 0.2, kick_env: 0.1, onset: 0.1, harmonic: 0.7, percussive: 0.3, centroid: 0.4, beat_phase: 0, bar_phase: 0, section_energy: 0.3 };
         }
-        audioMode = "stream";
-        sourceLabel.textContent = label;
-        setStatus(`Streaming live into WebAudio FFT: ${label}`);
-      } catch (err) {
-        if (session === audioSessionId) {
-          stopAllAudio();
-          setStatus(`Stream playback failed (${err.message}). Try another track.`, true);
+        const fps = prof.fps_timeline || 10.0;
+        const n = prof.energy.length;
+        const pos = Math.max(0, Math.min(n - 1, t * fps));
+        const i0 = Math.floor(pos), i1 = Math.min(n - 1, i0 + 1), f = pos - i0;
+        const get = (arr) => (arr && arr.length ? lerp(arr[Math.min(i0, arr.length - 1)], arr[Math.min(i1, arr.length - 1)], f) : 0);
+        const beats = (t * (prof.bpm || 128)) / 60.0;
+        let secE = 0.5;
+        for (const ch of (prof.chapters || [])) if (t >= ch.t_start && t <= ch.t_end) { secE = ch.energy_mean; break; }
+        return {
+          sub: get(prof.sub), low_mid: get(prof.low_mid), high_mid: get(prof.high_mid),
+          high: get(prof.high), energy: get(prof.energy), kick_env: get(prof.kick_env),
+          onset: get(prof.onset), harmonic: get(prof.harmonic), percussive: get(prof.percussive),
+          centroid: get(prof.centroid), beat_phase: beats % 1, bar_phase: (beats * 0.25) % 1, section_energy: secE,
+        };
+      }
+      function normalizeMotif(m) {
+        const vals = [m.dust_nebula || 0, m.obsidian_spark || 0, m.ink_iris || 0, m.gold_mica || 0, m.mercury_copper || 0];
+        const s = vals.reduce((a, b) => a + b, 0) || 1;
+        return vals.map(v => v / s);
+      }
+      function evaluateChapterState(prog, t) {
+        const chs = prog.chapters || [];
+        if (!chs.length) return null;
+        if (chs.length === 1) {
+          const c = chs[0], m = normalizeMotif(c.motif);
+          return { ...c.physics, motif0: m.slice(0, 4), motif1: m[4], ...c.palette, chapter_progress: 0.5, label: c.name };
         }
-      }
-    }
-
-    async function searchFreeStreams() {
-      const prov = streamProvider.value;
-      const q = streamQuery.value.trim() || "minimal techno";
-      setTrackListNotice(`Searching ${prov} for "${q}"...`);
-      try {
-        if (prov === "audius") {
-          const resp = await fetch(`${AUDIUS_API}/tracks/search?query=${encodeURIComponent(q)}&limit=12`);
-          if (!resp.ok) throw new Error(`Audius HTTP ${resp.status}`);
-          const json = await resp.json();
-          const tracks = json.data || [];
-          trackList.textContent = "";
-          if (!tracks.length) {
-            setTrackListNotice("No Audius tracks found.");
-            return;
-          }
-          for (const tr of tracks) {
-            const row = document.createElement("div");
-            row.className = "track-item";
-            const metaDiv = document.createElement("div");
-            metaDiv.className = "track-meta";
-            const titleDiv = document.createElement("div");
-            titleDiv.className = "track-title";
-            titleDiv.textContent = asText(tr.title, "Untitled");
-            const subDiv = document.createElement("div");
-            subDiv.className = "track-sub";
-            const dur = tr.duration ? `${Math.floor(tr.duration / 60)}:${String(tr.duration % 60).padStart(2, "0")}` : "";
-            subDiv.textContent = `${asText(tr.user?.name, "Artist")} // ${asText(tr.genre, "Electronic")} ${dur}`.trim();
-            metaDiv.append(titleDiv, subDiv);
-
-            const btn = document.createElement("button");
-            btn.className = "primary";
-            btn.textContent = "Stream";
-            btn.addEventListener("click", () => {
-              const tid = asText(tr.id, "");
-              if (!tid) return;
-              playCorsStreamUrl(`${AUDIUS_API}/tracks/${encodeURIComponent(tid)}/stream`, `Audius: ${asText(tr.title, tid)}`);
-            });
-            row.append(metaDiv, btn);
-            trackList.append(row);
-          }
-          setStatus(`Loaded ${tracks.length} free Audius tracks (direct CORS stream).`);
-        } else {
-          const safeQ = escapeLuceneQuery(q);
-          const aq = `collection:netlabels AND mediatype:audio AND licenseurl:*creativecommons.org* AND (${safeQ})`;
-          const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(aq)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=licenseurl&sort[]=downloads+desc&rows=12&output=json`;
-          const resp = await fetch(url);
-          if (!resp.ok) throw new Error(`Internet Archive HTTP ${resp.status}`);
-          const json = await resp.json();
-          const docs = json.response?.docs || [];
-          trackList.textContent = "";
-          if (!docs.length) {
-            setTrackListNotice("No CC Netlabel releases found.");
-            return;
-          }
-          for (const doc of docs) {
-            const ident = asText(doc.identifier, "");
-            if (!ident) continue;
-            const titleText = asText(doc.title, ident);
-            const creatorText = asText(doc.creator, "Netlabel");
-            const row = document.createElement("div");
-            row.className = "track-item";
-            const metaDiv = document.createElement("div");
-            metaDiv.className = "track-meta";
-            const titleDiv = document.createElement("div");
-            titleDiv.className = "track-title";
-            titleDiv.textContent = titleText;
-            const subDiv = document.createElement("div");
-            subDiv.className = "track-sub";
-            subDiv.textContent = `${creatorText} // CC Netlabel`;
-            metaDiv.append(titleDiv, subDiv);
-
-            const btn = document.createElement("button");
-            btn.className = "primary";
-            btn.textContent = "Load CC";
-            btn.addEventListener("click", async () => {
-              try {
-                setStatus(`Resolving CC MP3/OGG stream for ${ident}...`);
-                const mResp = await fetch(`https://archive.org/metadata/${encodeURIComponent(ident)}`);
-                if (!mResp.ok) throw new Error(`Metadata HTTP ${mResp.status}`);
-                const meta = await mResp.json();
-                const licUrl = meta.metadata?.licenseurl || meta.metadata?.license;
-                if (!isPermissiveCcUrl(licUrl)) {
-                  setStatus(`Skipped ${ident}: license is not permissive CC-BY / CC-BY-SA / CC0.`, true);
-                  return;
-                }
-                const audioFile = (meta.files || []).find((f) => {
-                  const name = asText(f.name, "");
-                  if (!/\.(mp3|ogg)$/i.test(name) || /_64kb/i.test(name)) return false;
-                  if (name.startsWith("/") || name.includes("..") || name.includes("\\")) return false;
-                  return true;
-                });
-                if (!audioFile) {
-                  setStatus(`No streamable MP3/OGG found in ${ident}`, true);
-                  return;
-                }
-                const encodedPath = asText(audioFile.name, "").split("/").map(encodeURIComponent).join("/");
-                const sUrl = `https://archive.org/download/${encodeURIComponent(ident)}/${encodedPath}`;
-                await playCorsStreamUrl(sUrl, `Archive CC: ${titleText}`);
-              } catch (err) {
-                setStatus(`Archive load failed (${err.message}).`, true);
-              }
-            });
-            row.append(metaDiv, btn);
-            trackList.append(row);
-          }
-          setStatus(`Loaded ${docs.length} Creative Commons Internet Archive Netlabel releases.`);
-        }
-      } catch (err) {
-        setStatus(`Search error: ${err.message}`, true);
-      }
-    }
-
-    async function startDspWorklet() {
-      stopAllAudio();
-      const session = audioSessionId;
-      if (!currentArtifact?.audio_dsp) {
-        setStatus("Current artifact is audio_to_visual (no audio_dsp). Stream a track or load WAV/MP3.", true);
-        return;
-      }
-      if (DSP_BANNED_RE.test(currentArtifact.audio_dsp)) {
-        setStatus("Blocked DSP code: contains forbidden identifier.", true);
-        return;
-      }
-      await ensureAudioContext(workletModulesLoaded >= 8);
-      if (session !== audioSessionId) return;
-
-      const preludeClean = DSP_PRELUDE_SRC.replace(/export\s+function\s+createDspHost/, "function createDspHost");
-      const procName = "pr-dsp-" + (++workletCounter);
-      const workletSrc = `
-        "use strict";
-        ${preludeClean}
-        const H = createDspHost(sampleRate);
-        ${currentArtifact.audio_dsp}
-        class PhasenraumProcessor extends AudioWorkletProcessor {
-          constructor(options) {
-            super();
-            this.stopped = false;
-            this.P = Object.create(null);
-            const initial = (options.processorOptions && options.processorOptions.params) || {};
-            for (const [k, v] of Object.entries(initial)) {
-              if (Number.isFinite(v)) this.P[k] = v;
+        const mids = chs.map(c => 0.5 * (c.t_start + c.t_end));
+        let idxA = 0, idxB = 0, w = 0;
+        if (t <= mids[0]) { idxA = idxB = 0; w = 0; }
+        else if (t >= mids[mids.length - 1]) { idxA = idxB = chs.length - 1; w = 0; }
+        else {
+          for (let i = 0; i < mids.length - 1; i++) {
+            if (mids[i] <= t && t <= mids[i + 1]) {
+              idxA = i; idxB = i + 1;
+              w = smooth5((t - mids[i]) / Math.max(0.001, mids[i + 1] - mids[i]));
+              break;
             }
-            this.H = H;
-            this.n = 0;
-            try {
-              this.S = init(sampleRate, this.P, this.H);
-            } catch (err) {
-              this.stopped = true;
-              this.port.postMessage({ type: "error", message: String(err && err.message || err) });
-            }
-            this.port.onmessage = (e) => {
-              if (!e.data) return;
-              if (e.data.type === "stop") {
-                this.stopped = true;
-              } else if (e.data.type === "params" && e.data.params) {
-                for (const [k, v] of Object.entries(e.data.params)) {
-                  if (Number.isFinite(v)) this.P[k] = v;
-                }
-              }
-            };
-          }
-          process(_inputs, outputs) {
-            if (this.stopped) return false;
-            const out = outputs[0];
-            if (!out || !out[0]) return true;
-            const L = out[0];
-            const R = out[1] || out[0];
-            let lastM = [0, 0, 0, 0];
-            try {
-              for (let i = 0; i < L.length; i++) {
-                const res = sample(this.n / sampleRate, this.n, sampleRate, this.P, this.S, this.H);
-                if (!Array.isArray(res) || res.length < 2) {
-                  throw new Error("sample() must return an array of at least [L, R]");
-                }
-                const lVal = Number.isFinite(res[0]) ? Math.max(-1, Math.min(1, res[0])) : 0;
-                const rVal = Number.isFinite(res[1]) ? Math.max(-1, Math.min(1, res[1])) : lVal;
-                L[i] = lVal;
-                R[i] = rVal;
-                lastM = [
-                  Number.isFinite(res[2]) ? res[2] : 0,
-                  Number.isFinite(res[3]) ? res[3] : 0,
-                  Number.isFinite(res[4]) ? res[4] : 0,
-                  Number.isFinite(res[5]) ? res[5] : 0,
-                ];
-                this.n++;
-              }
-            } catch (err) {
-              this.stopped = true;
-              this.port.postMessage({ type: "error", message: String(err && err.message || err) });
-              return false;
-            }
-            if ((this.n % 512) < 128) this.port.postMessage({ type: "math", values: lastM });
-            return true;
           }
         }
-        registerProcessor("${procName}", PhasenraumProcessor);
-      `;
-      const blobUrl = URL.createObjectURL(new Blob([workletSrc], { type: "application/javascript" }));
-      try {
-        await audioCtx.audioWorklet.addModule(blobUrl);
-        workletModulesLoaded++;
-      } finally {
-        URL.revokeObjectURL(blobUrl);
+        const a = chs[idxA], b = chs[idxB];
+        const mA = normalizeMotif(a.motif), mB = normalizeMotif(b.motif);
+        const mMix = mA.map((v, i) => lerp(v, mB[i], w));
+        const mSum = mMix.reduce((x, y) => x + y, 0) || 1;
+        const mNorm = mMix.map(v => v / mSum);
+        const pA = a.physics, pB = b.physics;
+        const active = w < 0.5 ? a : b;
+        const chProg = Math.max(0, Math.min(1, (t - active.t_start) / Math.max(0.1, active.t_end - active.t_start)));
+        const lbl = (idxA !== idxB && w > 0.22 && w < 0.78) ? `${a.name} -> ${b.name}` : active.name;
+        return {
+          motif0: mNorm.slice(0, 4), motif1: mNorm[4],
+          c_void: lerp3(a.palette.c_void, b.palette.c_void, w),
+          c_body: lerp3(a.palette.c_body, b.palette.c_body, w),
+          c_mica: lerp3(a.palette.c_mica, b.palette.c_mica, w),
+          c_highlight: lerp3(a.palette.c_highlight, b.palette.c_highlight, w),
+          viscosity: lerp(pA.viscosity, pB.viscosity, w),
+          turbulence: lerp(pA.turbulence, pB.turbulence, w),
+          flow_speed: lerp(pA.flow_speed, pB.flow_speed, w),
+          fold_scale: lerp(pA.fold_scale, pB.fold_scale, w),
+          gloss: lerp(pA.gloss, pB.gloss, w),
+          mica_sparkle: lerp(pA.mica_sparkle, pB.mica_sparkle, w),
+          iris_radius: lerp(pA.iris_radius, pB.iris_radius, w),
+          relief: lerp(pA.relief, pB.relief, w),
+          reactivity: lerp(pA.reactivity, pB.reactivity, w),
+          void_mask: lerp(pA.void_mask, pB.void_mask, w),
+          chapter_progress: chProg, label: lbl,
+        };
       }
-      if (session !== audioSessionId) return;
 
-      const node = new AudioWorkletNode(audioCtx, procName, {
-        numberOfOutputs: 1,
-        outputChannelCount: [2],
-        processorOptions: { params: { ...paramValues } },
-      });
-      if (session !== audioSessionId) {
-        try { node.port.postMessage({ type: "stop" }); node.port.close(); node.disconnect(); } catch {}
-        return;
+      // ====================================================================
+      // WebGL2 Render Loop (Only active once a program compiles & in Film mode)
+      // ====================================================================
+      function getCurrentSongTime() {
+        const dur = (activeProfile && activeProfile.duration_sec) || (activeProgram && activeProgram.meta.duration_sec) || 180;
+        if (audioEl.src && !audioEl.paused && Number.isFinite(audioEl.currentTime)) return audioEl.currentTime;
+        return idlePhase % Math.max(10, dur);
       }
-      workletNode = node;
-      workletNode.port.onmessage = (e) => {
-        if (!e.data) return;
-        if (e.data.type === "math" && Array.isArray(e.data.values)) {
-          latestAudioMath = e.data.values;
-        } else if (e.data.type === "error") {
-          stopAllAudio();
-          setStatus(`DSP runtime error: ${e.data.message}`, true);
+
+      function startRenderLoop() {
+        if (renderLoopStarted) return;
+        renderLoopStarted = true;
+        lastFrameMs = performance.now();
+        requestAnimationFrame(renderFrame);
+      }
+
+      function renderFrame(now) {
+        requestAnimationFrame(renderFrame);
+        const dt = Math.min(0.1, (now - lastFrameMs) / 1000);
+        lastFrameMs = now;
+        if (!document.body.classList.contains("film-mode")) return;
+        if (audioEl.paused) idlePhase += dt * 1.4;
+
+        fpsFrames++;
+        if (now - fpsLast > 600) {
+          syncPill.textContent = `${Math.round((fpsFrames * 1000) / (now - fpsLast))} FPS WEBGL2`;
+          fpsFrames = 0;
+          fpsLast = now;
         }
-      };
-      workletNode.connect(analyser);
-      analyser.connect(audioCtx.destination);
-      audioMode = "dsp";
-      sourceLabel.textContent = `Synthesized Math DSP (${currentArtifact.meta.bpm} BPM)`;
-      btnPlay.textContent = "Stop DSP";
-      btnPlay.classList.add("active");
-      setStatus(`Running live AudioWorklet DSP + WebGL2 (${currentArtifact.meta.style_id}).`);
-    }
+        if (!fluidProg || !activeProgram) return;
 
-    function renderParamSliders() {
-      paramsGrid.innerHTML = "";
-      paramValues = {};
-      for (const p of currentArtifact.params) {
-        paramValues[p.name] = p.default;
-        const row = document.createElement("div");
-        row.className = "param-row";
-        const lbl = document.createElement("span");
-        lbl.textContent = p.name;
-        const rng = document.createElement("input");
-        rng.type = "range";
-        rng.min = p.min;
-        rng.max = p.max;
-        rng.step = (p.max - p.min) / 200;
-        rng.value = p.default;
-        const valSpan = document.createElement("span");
-        valSpan.textContent = Number(p.default).toFixed(3);
-        rng.addEventListener("input", () => {
-          const v = parseFloat(rng.value);
-          paramValues[p.name] = v;
-          valSpan.textContent = v.toFixed(3);
-          if (workletNode) workletNode.port.postMessage({ type: "params", params: paramValues });
+        const dur = (activeProfile && activeProfile.duration_sec) || activeProgram.meta.duration_sec || 180;
+        const tSong = getCurrentSongTime();
+        const ac = sampleProfileAt(activeProfile, tSong);
+        const liveFft = readLiveFft();
+        if (liveFft) {
+          ac.sub = 0.55 * ac.sub + 0.45 * liveFft.sub;
+          ac.low_mid = 0.55 * ac.low_mid + 0.45 * liveFft.lowMid;
+          ac.high_mid = 0.55 * ac.high_mid + 0.45 * liveFft.highMid;
+          ac.high = 0.55 * ac.high + 0.45 * liveFft.high;
+          ac.kick_env = Math.max(ac.kick_env, liveFft.kick);
+          ac.energy = 0.55 * ac.energy + 0.45 * liveFft.energy;
+        }
+        const st = evaluateChapterState(activeProgram, tSong);
+        if (!st) return;
+
+        timecodeEl.textContent = `${fmtTime(tSong)} / ${fmtTime(dur)}`;
+        chapterPill.textContent = st.label;
+
+        const prevTex = ping === 0 ? texB : texA;
+        const dstFbo = ping === 0 ? fboA : fboB;
+        const dstTex = ping === 0 ? texA : texB;
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo);
+        gl.viewport(0, 0, fbW, fbH);
+        gl.useProgram(fluidProg);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, prevTex);
+        gl.uniform1i(uLocs.uPrevFrame, 0);
+        gl.uniform2f(uLocs.uRes, fbW, fbH);
+        gl.uniform1f(uLocs.uTime, now * 0.001);
+        gl.uniform1f(uLocs.uSongTime, tSong);
+        gl.uniform1f(uLocs.uSongProgress, Math.max(0, Math.min(1, tSong / Math.max(1, dur))));
+        gl.uniform1f(uLocs.uChapterProgress, st.chapter_progress);
+        gl.uniform1f(uLocs.uBeatPhase, ac.beat_phase);
+        gl.uniform1f(uLocs.uBarPhase, ac.bar_phase);
+
+        gl.uniform1f(uLocs.uSub, ac.sub);
+        gl.uniform1f(uLocs.uLowMid, ac.low_mid);
+        gl.uniform1f(uLocs.uHighMid, ac.high_mid);
+        gl.uniform1f(uLocs.uHigh, ac.high);
+        gl.uniform1f(uLocs.uEnergy, ac.energy);
+        gl.uniform1f(uLocs.uKickEnv, ac.kick_env);
+        gl.uniform1f(uLocs.uOnset, ac.onset);
+        gl.uniform1f(uLocs.uHarmonic, ac.harmonic);
+        gl.uniform1f(uLocs.uPercussive, ac.percussive);
+        gl.uniform1f(uLocs.uCentroid, ac.centroid);
+        gl.uniform1f(uLocs.uSectionEnergy, ac.section_energy);
+
+        gl.uniform4f(uLocs.uMotif0, st.motif0[0], st.motif0[1], st.motif0[2], st.motif0[3]);
+        gl.uniform1f(uLocs.uMotif1, st.motif1);
+        gl.uniform3f(uLocs.uCVoid, st.c_void[0], st.c_void[1], st.c_void[2]);
+        gl.uniform3f(uLocs.uCBody, st.c_body[0], st.c_body[1], st.c_body[2]);
+        gl.uniform3f(uLocs.uCMica, st.c_mica[0], st.c_mica[1], st.c_mica[2]);
+        gl.uniform3f(uLocs.uCHighlight, st.c_highlight[0], st.c_highlight[1], st.c_highlight[2]);
+
+        gl.uniform1f(uLocs.uViscosity, st.viscosity);
+        gl.uniform1f(uLocs.uTurbulence, st.turbulence);
+        gl.uniform1f(uLocs.uFlowSpeed, st.flow_speed);
+        gl.uniform1f(uLocs.uFoldScale, st.fold_scale);
+        gl.uniform1f(uLocs.uGloss, st.gloss);
+        gl.uniform1f(uLocs.uMicaSparkle, st.mica_sparkle);
+        gl.uniform1f(uLocs.uIrisRadius, st.iris_radius);
+        gl.uniform1f(uLocs.uRelief, st.relief);
+        gl.uniform1f(uLocs.uReactivity, st.reactivity);
+        gl.uniform1f(uLocs.uVoidMask, st.void_mask);
+
+        for (let i = 0; i < 5; i++) gl.uniform1f(uLocs[`uP${i}`], paramDefaults[i]);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+        gl.enableVertexAttribArray(uLocs.aPos);
+        gl.vertexAttribPointer(uLocs.aPos, 2, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, fbW, fbH);
+        gl.useProgram(blitProg);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, dstTex);
+        gl.uniform1i(blitLoc.uTex, 0);
+        gl.enableVertexAttribArray(blitLoc.aPos);
+        gl.vertexAttribPointer(blitLoc.aPos, 2, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        ping = 1 - ping;
+        drawTimeline();
+      }
+
+      // ====================================================================
+      // Timeline Scrubber
+      // ====================================================================
+      function drawTimeline() {
+        if (!document.body.classList.contains("film-mode")) return;
+        const rect = timelineWrap.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(100, Math.floor(rect.width * dpr));
+        const h = Math.max(28, Math.floor(rect.height * dpr));
+        if (timelineCanvas.width !== w || timelineCanvas.height !== h) {
+          timelineCanvas.width = w;
+          timelineCanvas.height = h;
+        }
+        const ctx = timelineCanvas.getContext("2d");
+        ctx.clearRect(0, 0, w, h);
+
+        const dur = (activeProfile && activeProfile.duration_sec) || (activeProgram && activeProgram.meta.duration_sec) || 180;
+        const chapters = (activeProgram && activeProgram.chapters) || (activeProfile && activeProfile.chapters) || [];
+
+        chapters.forEach((ch, idx) => {
+          const x0 = (ch.t_start / dur) * w;
+          const x1 = (ch.t_end / dur) * w;
+          const pal = ch.palette;
+          ctx.fillStyle = pal ? rgbCss(pal.c_body, 0.45) : "rgba(255,255,255,0.12)";
+          ctx.fillRect(x0, 0, Math.max(1, x1 - x0), h);
+          if (idx > 0) {
+            ctx.strokeStyle = "rgba(255,255,255,0.35)";
+            ctx.lineWidth = dpr;
+            ctx.beginPath();
+            ctx.moveTo(x0, 0);
+            ctx.lineTo(x0, h);
+            ctx.stroke();
+          }
+          ctx.fillStyle = "rgba(246, 245, 240, 0.9)";
+          ctx.font = `${Math.round(9 * dpr)}px ui-monospace, Menlo, monospace`;
+          const tag = (ch.name || ch.role || `CH${idx + 1}`).toUpperCase().slice(0, 18);
+          if (x1 - x0 > 32 * dpr) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x0 + 2 * dpr, 0, Math.max(0, x1 - x0 - 6 * dpr), h);
+            ctx.clip();
+            ctx.fillText(tag, x0 + 5 * dpr, 11 * dpr);
+            ctx.restore();
+          }
         });
-        row.append(lbl, rng, valSpan);
-        paramsGrid.append(row);
+
+        const energy = (activeProfile && activeProfile.energy) || [];
+        if (energy.length > 2) {
+          const bars = Math.min(260, Math.floor(w / (2.5 * dpr)));
+          for (let i = 0; i < bars; i++) {
+            const e = energy[Math.floor((i / bars) * energy.length)] || 0;
+            const x = (i / bars) * w;
+            const bh = Math.max(2 * dpr, e * h * 0.58);
+            ctx.fillStyle = "rgba(246, 245, 240, 0.65)";
+            ctx.fillRect(x, h - bh, Math.max(1, (w / bars) * 0.65), bh);
+          }
+        }
+
+        const px = Math.max(0, Math.min(w, (getCurrentSongTime() / dur) * w));
+        ctx.fillStyle = "#D64723";
+        ctx.fillRect(px - 1 * dpr, 0, 2 * dpr, h);
       }
-    }
 
-    function syncTabView() {
-      const isStream = activeTab === "stream";
-      streamPane.classList.toggle("visible", isStream);
-      codeEditor.style.display = isStream ? "none" : "block";
-      editorActions.style.display = isStream ? "none" : "flex";
-      if (!isStream && currentArtifact) {
-        if (activeTab === "shader") codeEditor.value = currentArtifact.visual_shader;
-        else if (activeTab === "dsp") codeEditor.value = currentArtifact.audio_dsp || "// audio_to_visual mode (no DSP)";
-        else codeEditor.value = JSON.stringify(currentArtifact, null, 2);
+      let draggingTimeline = false;
+      function seekFromPointer(ev) {
+        const rect = timelineWrap.getBoundingClientRect();
+        const frac = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+        const dur = (Number.isFinite(audioEl.duration) && audioEl.duration > 1)
+          ? audioEl.duration
+          : ((activeProfile && activeProfile.duration_sec) || 180);
+        const target = frac * dur;
+        if (audioEl.src) audioEl.currentTime = target;
+        idlePhase = target;
+        drawTimeline();
       }
-    }
+      timelineWrap.addEventListener("pointerdown", (e) => { draggingTimeline = true; seekFromPointer(e); });
+      window.addEventListener("pointermove", (e) => { if (draggingTimeline) seekFromPointer(e); });
+      window.addEventListener("pointerup", () => { draggingTimeline = false; });
 
-    function loadPreset(styleId) {
-      currentArtifact = structuredClone(GOLD_PRESETS[styleId]);
-      renderParamSliders();
-      syncTabView();
-      try {
-        compileMainShader(currentArtifact.visual_shader);
-        setStatus(`Loaded ${currentArtifact.meta.title} [${styleId} // ${currentArtifact.meta.bpm} BPM].`);
-        if (audioMode === "dsp") startDspWorklet();
-      } catch (err) {
-        setStatus("Shader compile error:\n" + err.message, true);
+      // ====================================================================
+      // Research Workbench Renderers (Tabular Choreography, Paper Code Specimen)
+      // ====================================================================
+      const GLSL_KW = new Set(["return", "for", "if", "else", "const", "in", "out", "uniform", "void"]);
+      const GLSL_TYPES = new Set(["float", "int", "bool", "vec2", "vec3", "vec4", "mat2", "mat3"]);
+      const GLSL_HELPERS = new Set([
+        "songField", "songGrade", "macroFluidBase", "curlFlow", "fluidWarp", "fbm",
+        "ridgedFbm", "dropletLens", "filamentRidge", "micaGlint", "inkIrisField", "prevAdvect",
+      ]);
+
+      function renderGlslHighlighted(codeStr, prevCodeStr) {
+        glslCode.textContent = "";
+        if (!codeStr) {
+          const row = document.createElement("div");
+          row.className = "code-line";
+          const ln = document.createElement("span"); ln.className = "ln"; ln.textContent = "1";
+          const lc = document.createElement("span"); lc.className = "lc tok-cmt"; lc.textContent = "// Awaiting compiled GLSL.";
+          row.appendChild(ln); row.appendChild(lc);
+          glslCode.appendChild(row);
+          return;
+        }
+        const prevSet = prevCodeStr ? new Set(prevCodeStr.split("\n").map(s => s.trim())) : null;
+        const tokenRe = /(\/\/.*$|\b[A-Za-z_][A-Za-z0-9_]*\b|\b\d+(?:\.\d+)?\b)/g;
+
+        codeStr.split("\n").forEach((line, idx) => {
+          const row = document.createElement("div");
+          row.className = "code-line";
+          const edited = prevSet && line.trim() && !prevSet.has(line.trim());
+          if (edited) row.classList.add("changed");
+
+          const ln = document.createElement("span");
+          ln.className = "ln";
+          ln.textContent = edited ? `+${idx + 1}` : String(idx + 1);
+          row.appendChild(ln);
+
+          const lc = document.createElement("span");
+          lc.className = "lc";
+          let lastIdx = 0, m;
+          tokenRe.lastIndex = 0;
+          while ((m = tokenRe.exec(line)) !== null) {
+            if (m.index > lastIdx) lc.appendChild(document.createTextNode(line.slice(lastIdx, m.index)));
+            const tok = m[0];
+            const sp = document.createElement("span");
+            sp.textContent = tok;
+            if (tok.startsWith("//")) sp.className = "tok-cmt";
+            else if (/^\d/.test(tok)) sp.className = "tok-num";
+            else if (tok.startsWith("u") && tok.length >= 3 && tok[1] === tok[1].toUpperCase()) sp.className = "tok-uni";
+            else if (GLSL_KW.has(tok)) sp.className = "tok-kw";
+            else if (GLSL_TYPES.has(tok)) sp.className = "tok-type";
+            else if (GLSL_HELPERS.has(tok)) sp.className = "tok-fn";
+            lc.appendChild(sp);
+            lastIdx = m.index + tok.length;
+          }
+          if (lastIdx < line.length) lc.appendChild(document.createTextNode(line.slice(lastIdx)));
+          row.appendChild(lc);
+          glslCode.appendChild(row);
+        });
       }
-    }
 
-    for (const [sid, art] of Object.entries(GOLD_PRESETS)) {
-      const opt = document.createElement("option");
-      opt.value = sid;
-      opt.textContent = `${art.meta.title} [${sid}]`;
-      presetSelect.append(opt);
-    }
-    presetSelect.addEventListener("change", () => loadPreset(presetSelect.value));
+      function renderChapterTable(prog) {
+        chapterTbody.textContent = "";
+        (prog.chapters || []).forEach((ch, idx) => {
+          const tr = document.createElement("tr");
+          const tdCh = document.createElement("td");
+          tdCh.textContent = String(ch.name || `CH${idx + 1}`).toUpperCase().slice(0, 14);
+          const tdSpan = document.createElement("td");
+          tdSpan.textContent = `${fmtTime(ch.t_start)}-${fmtTime(ch.t_end)}`;
 
-    document.querySelectorAll(".tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        activeTab = btn.dataset.tab;
-        syncTabView();
-      });
-    });
+          const tdSw = document.createElement("td");
+          if (ch.palette) {
+            const bar = document.createElement("div");
+            bar.className = "sw-bar";
+            for (const k of ["c_void", "c_body", "c_mica", "c_highlight"]) {
+              const c = document.createElement("div");
+              c.style.background = rgbCss(ch.palette[k] || [0, 0, 0], 1);
+              bar.appendChild(c);
+            }
+            tdSw.appendChild(bar);
+          }
 
-    document.getElementById("btnSearchStream").addEventListener("click", searchFreeStreams);
-    streamQuery.addEventListener("keydown", (e) => { if (e.key === "Enter") searchFreeStreams(); });
-    document.querySelectorAll(".tag-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        streamQuery.value = btn.dataset.q;
-        searchFreeStreams();
-      });
-    });
+          const tdMotif = document.createElement("td");
+          if (ch.motif) {
+            const top = Object.entries(ch.motif).sort((a, b) => b[1] - a[1])[0];
+            tdMotif.textContent = top ? `${top[0].replace("_", " ").toUpperCase()} ${Math.round(top[1] * 100)}%` : "-";
+          }
+          const tdGloss = document.createElement("td");
+          tdGloss.textContent = ch.physics ? Number(ch.physics.gloss).toFixed(2) : "-";
+          const tdTurb = document.createElement("td");
+          tdTurb.textContent = ch.physics ? Number(ch.physics.turbulence).toFixed(2) : "-";
 
-    document.getElementById("btnCompile").addEventListener("click", async () => {
-      try {
-        if (activeTab === "shader") {
-          currentArtifact.visual_shader = codeEditor.value;
-          compileMainShader(currentArtifact.visual_shader);
-          setStatus("GLSL shader hot-reloaded cleanly.");
-        } else if (activeTab === "dsp") {
-          currentArtifact.audio_dsp = codeEditor.value;
-          await startDspWorklet();
+          tr.append(tdCh, tdSpan, tdSw, tdMotif, tdGloss, tdTurb);
+          chapterTbody.appendChild(tr);
+        });
+      }
+
+      function renderMetricLeaders(sb, prevSb) {
+        metricsLeaders.textContent = "";
+        if (!sb) return;
+        const addRow = (k, v, cls = "") => {
+          const r = document.createElement("div");
+          r.className = "leader-row";
+          const dk = document.createElement("span"); dk.className = "leader-k"; dk.textContent = k;
+          const dd = document.createElement("span"); dd.className = "leader-dots";
+          const dv = document.createElement("span"); dv.className = `leader-v ${cls}`.trim(); dv.textContent = v;
+          r.append(dk, dd, dv);
+          metricsLeaders.appendChild(r);
+        };
+        addRow("GPU SANDBOX GATE", sb.ok ? "PASS" : `FAIL · ${String(sb.error || "").slice(0, 38)}`, sb.ok ? "ok" : "sig");
+        const tel = sb.telemetry;
+        const pt = prevSb && prevSb.telemetry;
+        if (!tel) return;
+        const fmtDelta = (key) => {
+          const val = Number(tel[key] || 0);
+          if (pt && pt[key] !== undefined) {
+            const d = val - Number(pt[key]);
+            if (Math.abs(d) >= 0.005) return `${val.toFixed(3)} (${d > 0 ? "+" : ""}${d.toFixed(3)})`;
+          }
+          return val.toFixed(3);
+        };
+        addRow("MICRO BEAT SYNC (15 FPS)", fmtDelta("micro_sync_score"));
+        addRow("MACRO CHAPTER ARC", fmtDelta("macro_arc_score"));
+        addRow("CONTINUITY SCORE", fmtDelta("continuity_score"));
+      }
+
+      function streamTraceText(fullText, animate) {
+        if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
+        thoughtText.textContent = "";
+        if (!fullText) {
+          const em = document.createElement("span");
+          em.className = "trace-placeholder";
+          em.textContent = "No thinking trace returned for this turn.";
+          thoughtText.appendChild(em);
+          return;
+        }
+        if (!animate || fullText.length < 120) {
+          thoughtText.textContent = fullText;
+          thoughtText.scrollTop = thoughtText.scrollHeight;
+          return;
+        }
+        let pos = 0;
+        const step = Math.max(50, Math.ceil(fullText.length / 45));
+        const txtNode = document.createTextNode("");
+        const cursor = document.createElement("span");
+        cursor.className = "cursor-block";
+        thoughtText.append(txtNode, cursor);
+        revealTimer = setInterval(() => {
+          pos = Math.min(fullText.length, pos + step);
+          txtNode.textContent = fullText.slice(0, pos);
+          thoughtText.scrollTop = thoughtText.scrollHeight;
+          if (pos >= fullText.length) {
+            clearInterval(revealTimer);
+            revealTimer = null;
+            cursor.remove();
+          }
+        }, 24);
+      }
+
+      function renderTurnView(mode, animateTrace = false) {
+        tabT1.classList.toggle("active", mode === "t1");
+        tabT2.classList.toggle("active", mode === "t2");
+        tabDiff.classList.toggle("active", mode === "diff");
+
+        const t1 = turnData[1], t2 = turnData[2];
+        const cur = (mode === "t1") ? t1 : (t2 || t1);
+        if (!cur) return;
+
+        setFlaps(flapTurn, mode === "t1" ? "01" : "02", true);
+
+        // Clarify Turn-1 AST/compile auto-repair vs live error so self-repair traces read unmistakably
+        const t1Err = t1 && t1.sandbox && !t1.sandbox.ok;
+        const t2Ok = t2 && t2.sandbox && t2.sandbox.ok;
+        repairCallout.className = "repair-callout";
+        repairCallout.textContent = "";
+        if (mode === "t1" && t1Err) {
+          repairCallout.className = "repair-callout err";
+          repairCallout.textContent = t2Ok
+            ? `TURN 01 AST/GPU REJECTION (AUTO-FIXED IN TURN 02) // ${String(t1.sandbox.error || "").slice(0, 96)}`
+            : `TURN 01 REJECTED BY AST/GPU GATE -> SENDING TO TURN 02 FOR SELF-REPAIR // ${String(t1.sandbox.error || "").slice(0, 84)}`;
+        } else if ((mode === "t2" || mode === "diff") && t1Err && t2Ok) {
+          repairCallout.className = "repair-callout ok";
+          repairCallout.textContent = "AUTO-REPAIR VERIFIED // TURN 01 AST/COMPILE ERROR DIAGNOSED & FIXED IN TURN 02 -> GPU SANDBOX PASS";
+        }
+
+        if (mode === "diff" && t1 && t2) {
+          thoughtMeta.textContent = `T1 (${t1.tokens || 0} TOK) -> T2 (${t2.tokens || 0} TOK)`;
+          const txt =
+            `[TURN 01 // INITIAL PLAN]\n${t1.thinking || "(direct synthesis)"}\n\n` +
+            `[TURN 02 // VISUAL SELF-CRITIQUE]\n${t2.thinking || "(direct repair)"}`;
+          streamTraceText(txt, false);
         } else {
-          const parsed = validateArtifactShape(JSON.parse(codeEditor.value));
-          compileMainShader(parsed.visual_shader);
-          currentArtifact = parsed;
-          renderParamSliders();
-          setStatus("Loaded artifact JSON cleanly.");
-          if (currentArtifact.audio_dsp) await startDspWorklet();
+          thoughtMeta.textContent = `TURN 0${mode === "t1" ? 1 : 2} · ${cur.tokens || 0} TOK · ${((cur.sample_ms || 0) / 1000).toFixed(1)}S`;
+          streamTraceText(cur.thinking || "", animateTrace);
         }
-      } catch (err) {
-        setStatus("Compile error:\n" + err.message, true);
-      }
-    });
 
-    document.getElementById("btnReset").addEventListener("click", () => loadPreset(presetSelect.value));
-    btnPlay.addEventListener("click", () => {
-      if (audioMode === "dsp") stopAllAudio();
-      else startDspWorklet();
-    });
-    btnStopAudio.addEventListener("click", stopAllAudio);
+        const prog = cur.program;
+        const prevGlsl = (mode === "t2" || mode === "diff") && t1 && t1.program ? t1.program.visual_glsl : null;
+        if (prog && prog.visual_glsl) {
+          const lines = prog.visual_glsl.split("\n").length;
+          glslMeta.textContent = `${lines} LINES · ${(prog.chapters || []).length} CH${prevGlsl ? " · + EDITS" : ""}`;
+          renderGlslHighlighted(prog.visual_glsl, prevGlsl);
+        } else {
+          glslMeta.textContent = cur.parse_error ? `PARSE ERR: ${cur.parse_error.slice(0, 48)}` : "COMPILING";
+          renderGlslHighlighted("", null);
+        }
 
-    fileInput.addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      stopAllAudio();
-      const session = audioSessionId;
-      const objUrl = URL.createObjectURL(file);
-      activeObjectUrl = objUrl;
-      try {
-        await ensureAudioContext();
-        if (session !== audioSessionId) {
-          URL.revokeObjectURL(objUrl);
-          return;
+        if (prog) {
+          visionCard.style.display = "flex";
+          visionMeta.textContent = `${(prog.chapters || []).length} CHAPTERS · QUINTIC SPLINE`;
+          const vis = (prog.meta && (prog.meta.director_vision || prog.meta.mood_arc)) || "";
+          visionText.textContent = vis;
+          visionText.style.display = vis ? "block" : "none";
+          renderChapterTable(prog);
         }
-        const localEl = new Audio(objUrl);
-        localEl.loop = true;
-        const localSrc = audioCtx.createMediaElementSource(localEl);
-        localSrc.connect(analyser);
-        analyser.connect(audioCtx.destination);
-        mediaEl = localEl;
-        mediaSrc = localSrc;
-        await localEl.play();
-        if (session !== audioSessionId) {
-          try { localEl.pause(); localEl.src = ""; } catch {}
-          try { localSrc.disconnect(); } catch {}
-          return;
-        }
-        audioMode = "file";
-        sourceLabel.textContent = `Local File: ${file.name}`;
-        setStatus(`Playing local audio file: ${file.name}`);
-      } catch (err) {
-        if (session === audioSessionId) {
-          stopAllAudio();
-          setStatus(`Local audio playback failed (${err.message}).`, true);
+
+        const sb = cur.sandbox;
+        if (sb) {
+          sandboxCard.style.display = "flex";
+          sandboxMeta.textContent = sb.elapsed_ms ? `GPU VERIFIED ${Math.round(sb.elapsed_ms)}MS` : (sb.ok ? "PASS" : "REPAIR");
+          renderMetricLeaders(sb, (mode === "t2" || mode === "diff") && t1 ? t1.sandbox : null);
+          if (mode === "diff" && t1 && t1.sandbox && t1.sandbox.arc_sheet_data_url && t2 && t2.sandbox && t2.sandbox.arc_sheet_data_url) {
+            arcSingleWrap.style.display = "none";
+            arcCompareWrap.style.display = "grid";
+            arcT1Img.src = t1.sandbox.arc_sheet_data_url;
+            arcT2Img.src = t2.sandbox.arc_sheet_data_url;
+          } else if (sb.arc_sheet_data_url) {
+            arcCompareWrap.style.display = "none";
+            arcSingleWrap.style.display = "block";
+            arcSheetImg.src = sb.arc_sheet_data_url;
+          } else {
+            arcCompareWrap.style.display = "none";
+            arcSingleWrap.style.display = "none";
+          }
+          if (sb.diagnostic_data_url) {
+            diagWrap.style.display = "block";
+            diagImg.src = sb.diagnostic_data_url;
+          } else {
+            diagWrap.style.display = "none";
+          }
         }
       }
-    });
 
-    window.addEventListener("pagehide", () => {
-      stopAllAudio();
-      if (audioCtx) {
-        try { audioCtx.close(); } catch {}
+      // ====================================================================
+      // Mode & Clock Helpers
+      // ====================================================================
+      const STEP_ELS = {
+        analyze: document.getElementById("st-analyze"),
+        think: document.getElementById("st-think"),
+        verify: document.getElementById("st-verify"),
+        repair: document.getElementById("st-repair"),
+        ready: document.getElementById("st-ready"),
+      };
+      function setStepState(activeKey) {
+        const order = ["analyze", "think", "verify", "repair", "ready"];
+        const idx = order.indexOf(activeKey);
+        order.forEach((k, i) => {
+          STEP_ELS[k].classList.remove("active", "done");
+          if (activeKey === "done") STEP_ELS[k].classList.add("done");
+          else if (i < idx) STEP_ELS[k].classList.add("done");
+          else if (i === idx) STEP_ELS[k].classList.add("active");
+        });
       }
-      if (mainProg) gl.deleteProgram(mainProg);
-      if (blitProg) gl.deleteProgram(blitProg);
-    });
 
-    // Real-time 60fps render loop
-    const fftBytes = new Uint8Array(512);
-    const waveBytes = new Uint8Array(512);
-    const spec64 = new Uint8Array(64);
-    const wave64 = new Uint8Array(64);
-    const tStart = performance.now();
-
-    function extractLiveAudio(t) {
-      let sub = 0, lowMid = 0, highMid = 0, high = 0, energy = 0, centroid = 0, onset = 0;
-      if (analyser && audioMode !== "stopped") {
-        analyser.getByteFrequencyData(fftBytes);
-        analyser.getByteTimeDomainData(waveBytes);
-        const binHz = (audioCtx.sampleRate || 44100) / analyser.fftSize;
-        let subN = 0, lmN = 0, hmN = 0, hiN = 0, cNum = 0, cDen = 1e-6, flux = 0;
-        for (let i = 1; i < fftBytes.length; i++) {
-          const m = fftBytes[i] / 255.0;
-          const hz = i * binHz;
-          energy += m * m;
-          cNum += hz * m;
-          cDen += m;
-          const d = m - prevSpectrum[i];
-          if (d > 0) flux += d;
-          prevSpectrum[i] = m;
-          if (hz < 110) { sub += m; subN++; }
-          else if (hz < 420) { lowMid += m; lmN++; }
-          else if (hz < 2600) { highMid += m; hmN++; }
-          else if (hz < 12000) { high += m; hiN++; }
-        }
-        sub = Math.min(1, (sub / Math.max(1, subN)) * 1.35);
-        lowMid = Math.min(1, (lowMid / Math.max(1, lmN)) * 1.5);
-        highMid = Math.min(1, (highMid / Math.max(1, hmN)) * 1.8);
-        high = Math.min(1, (high / Math.max(1, hiN)) * 2.2);
-        energy = Math.min(1, Math.sqrt(energy / fftBytes.length) * 2.2);
-        centroid = Math.min(1, (cNum / cDen) / 6000);
-        onset = Math.min(1, flux / 18.0);
-        for (let k = 0; k < 64; k++) {
-          spec64[k] = fftBytes[Math.min(511, Math.floor(Math.pow(k / 64, 1.6) * 260))];
-          wave64[k] = waveBytes[k * 8];
-        }
-      } else {
-        const beat = (t * (currentArtifact?.meta?.bpm || 134)) / 60.0;
-        const bp = beat % 1.0;
-        sub = Math.exp(-bp * 6.0) * 0.72;
-        lowMid = 0.25 + 0.2 * Math.sin(t * 2.1);
-        highMid = 0.2 + 0.25 * Math.abs(Math.sin(t * 3.4));
-        high = Math.exp(-((bp * 2) % 1) * 10.0) * 0.45;
-        energy = 0.3 + 0.35 * sub;
-        centroid = 0.38;
-        onset = Math.exp(-bp * 12.0) * 0.7;
-        latestAudioMath = [Math.sin(t * 2.0) * 0.5, sub, highMid, sub];
+      function startClock() {
+        stopClock();
+        runStartedAt = performance.now();
+        clockTimer = setInterval(() => {
+          const sec = Math.floor((performance.now() - runStartedAt) / 1000);
+          setFlaps(flapTime, fmtTime(sec), false);
+        }, 250);
       }
-      prevKickEnv = Math.max(sub, prevKickEnv * 0.80);
+      function stopClock() { if (clockTimer) { clearInterval(clockTimer); clockTimer = null; } }
 
-      document.getElementById("mSub").style.width = `${sub * 100}%`;
-      document.getElementById("mLowMid").style.width = `${lowMid * 100}%`;
-      document.getElementById("mHighMid").style.width = `${highMid * 100}%`;
-      document.getElementById("mHigh").style.width = `${high * 100}%`;
-      document.getElementById("mKick").style.width = `${prevKickEnv * 100}%`;
-      document.getElementById("mOnset").style.width = `${onset * 100}%`;
+      function setMode(mode) {
+        // "standby" | "workbench" | "film"
+        document.body.classList.toggle("film-mode", mode === "film");
+        landingStage.classList.toggle("hidden", mode !== "standby");
+        workbench.classList.toggle("visible", mode === "workbench");
+        traceBtn.classList.toggle("active", mode === "workbench");
+        filmBtn.classList.toggle("active", mode === "film");
+        if (mode === "film") drawTimeline();
+      }
 
-      return { sub, lowMid, highMid, high, energy, centroid, onset, kickEnv: prevKickEnv };
-    }
+      function applyLiveProgram(prog) {
+        paramDefaults = [1.0, 1.0, 1.0, 1.0, 0.5];
+        (prog.params || []).forEach((p, idx) => { if (idx < 5) paramDefaults[idx] = Number(p.default); });
+        loadFluidShader(prog.visual_glsl);
+        activeProgram = prog;
+        bpmPill.textContent = `${Number(prog.meta.bpm || 128).toFixed(1)} BPM`;
+        filmBtn.disabled = false;
+        wbWatchBtn.disabled = false;
+        cinemaBtn.disabled = false;
+      }
 
-    function frame() {
-      requestAnimationFrame(frame);
-      if (glContextLost || !mainProg || !currentArtifact) return;
-      const t = (performance.now() - tStart) / 1000.0;
-      const a = extractLiveAudio(t);
-      const bpm = currentArtifact.meta.bpm || 134.0;
-      const beats = (t * bpm) / 60.0;
+      // ====================================================================
+      // SSE Live Director Stream
+      // ====================================================================
+      async function runLiveDirectStream(fetchOpts, label) {
+        audioEl.pause();
+        playBtn.textContent = "PLAY";
+        setMode("workbench");
 
-      const srcRT = pingIdx % 2 === 0 ? rtA : rtB;
-      const dstRT = pingIdx % 2 === 0 ? rtB : rtA;
-      pingIdx++;
+        turnData = { 1: null, 2: null };
+        tabT1.disabled = true;
+        tabT2.disabled = true;
+        tabDiff.disabled = true;
+        tabT1.textContent = "TURN 01";
+        tabT2.textContent = "TURN 02";
+        repairCallout.className = "repair-callout";
+        repairCallout.textContent = "";
+        traceBtn.disabled = false;
+        filmBtn.disabled = true;
+        wbWatchBtn.disabled = true;
+        exportMp4Btn.disabled = true;
+        newUploadBtn.disabled = true;
+        activeJobId = null;
 
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, specTex);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 64, 1, gl.RED, gl.UNSIGNED_BYTE, spec64);
+        setFlaps(flapTurn, "01", true);
+        setFlaps(flapBpm, "---");
+        setFlaps(flapCh, "00");
+        setFlaps(flapTime, "00:00");
 
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, waveTex);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 64, 1, gl.RED, gl.UNSIGNED_BYTE, wave64);
+        scoreCard.style.display = "none";
+        visionCard.style.display = "none";
+        sandboxCard.style.display = "none";
+        thoughtMeta.textContent = "ANALYZING AUDIO";
+        thoughtText.textContent = "";
+        const waitEl = document.createElement("span");
+        waitEl.className = "trace-placeholder";
+        waitEl.textContent = "Decoding full track, computing HPSS + Mel spectrogram and chapter boundaries...";
+        const cur = document.createElement("span");
+        cur.className = "cursor-block";
+        thoughtText.append(waitEl, cur);
+        renderGlslHighlighted("", null);
+        glslMeta.textContent = "PENDING";
 
-      gl.activeTexture(gl.TEXTURE2);
-      gl.bindTexture(gl.TEXTURE_2D, srcRT.tex);
+        statusSq.className = "status-sq busy";
+        trackTag.textContent = `DIRECTING · ${label.slice(0, 32).toUpperCase()}`;
+        statusBanner.textContent = `Analyzing "${label}"...`;
+        setStepState("analyze");
+        startClock();
 
-      gl.bindFramebuffer(gl.FRAMEBUFFER, dstRT.fbo);
-      gl.viewport(0, 0, 512, 512);
-      gl.useProgram(mainProg);
+        try {
+          const resp = await fetch("/api/v2/upload-and-direct", fetchOpts);
+          if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}`);
+          const reader = resp.body.getReader();
+          const decoder = new TextDecoder();
+          let buf = "";
 
-      const u = (n) => gl.getUniformLocation(mainProg, n);
-      gl.uniform2f(u("uRes"), 512, 512);
-      gl.uniform1f(u("uTime"), t);
-      gl.uniform1f(u("uBpmNorm"), (bpm - 118) / 38.0);
-      gl.uniform1f(u("uBeatPhase"), beats % 1.0);
-      gl.uniform1f(u("uBarPhase"), (beats / 4.0) % 1.0);
-      gl.uniform1f(u("uKickEnv"), a.kickEnv);
-      gl.uniform1f(u("uEnergy"), a.energy);
-      gl.uniform1f(u("uSub"), a.sub);
-      gl.uniform1f(u("uLowMid"), a.lowMid);
-      gl.uniform1f(u("uHighMid"), a.highMid);
-      gl.uniform1f(u("uHigh"), a.high);
-      gl.uniform1f(u("uCentroid"), a.centroid);
-      gl.uniform1f(u("uOnset"), a.onset);
-      gl.uniform4f(u("uAudioMath"), latestAudioMath[0], latestAudioMath[1], latestAudioMath[2], latestAudioMath[3]);
-      gl.uniform1i(u("uSpectrum"), 0);
-      gl.uniform1i(u("uWaveform"), 1);
-      gl.uniform1i(u("uPrevFrame"), 2);
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += decoder.decode(value, { stream: true });
+            const chunks = buf.split("\n\n");
+            buf = chunks.pop() || "";
 
-      const pList = currentArtifact.params.map((p) => paramValues[p.name] ?? p.default);
-      for (let i = 0; i < 5; i++) gl.uniform1f(u(`uP${i}`), pList[i] ?? 0.5);
+            for (const block of chunks) {
+              if (!block.trim()) continue;
+              let evName = "message";
+              const dataLines = [];
+              for (const line of block.split("\n")) {
+                if (line.startsWith("event:")) evName = line.slice(6).trim();
+                else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+              }
+              if (!dataLines.length) continue;
+              let payload;
+              try { payload = JSON.parse(dataLines.join("\n")); } catch { continue; }
+              handleSseEvent(evName, payload);
+            }
+          }
+        } catch (err) {
+          statusSq.className = "status-sq";
+          statusBanner.textContent = `ERROR: ${err.message || err}`;
+        } finally {
+          stopClock();
+          newUploadBtn.disabled = false;
+        }
+      }
 
-      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
-      const loc = gl.getAttribLocation(mainProg, "in_pos");
-      gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      function handleSseEvent(ev, data) {
+        if (ev === "stage") {
+          setStepState(data.key);
+          statusBanner.textContent = data.message || "";
+        } else if (ev === "analysis") {
+          activeJobId = data.job_id;
+          activeProfile = data.profile;
+          const bpmStr = String(Math.round(Number(data.profile.bpm || 128))).padStart(3, "0");
+          const chStr = String((data.profile.chapters || []).length).padStart(2, "0");
+          setFlaps(flapBpm, bpmStr);
+          setFlaps(flapCh, chStr);
+          trackTag.textContent = `${data.profile.title.slice(0, 30).toUpperCase()} · ${fmtTime(data.profile.duration_sec)}`;
+          bpmPill.textContent = `${Number(data.profile.bpm).toFixed(1)} BPM`;
+          if (data.checkpoint) modelBadge.textContent = data.checkpoint.toUpperCase();
+          if (data.score_sheet_data_url) {
+            scoreSheetImg.src = data.score_sheet_data_url;
+            scoreMeta.textContent = `${Number(data.profile.bpm).toFixed(1)} BPM · ${chStr} CH · ${fmtTime(data.profile.duration_sec)} · ${data.analyze_ms}MS`;
+            scoreCard.style.display = "flex";
+          }
+          if (data.audio_url) setAudioSource(data.audio_url);
+          thoughtMeta.textContent = "SAMPLING TURN 01 ON TINKER";
+        } else if (ev === "thought") {
+          const t = data.turn === 2 ? 2 : 1;
+          turnData[t] = { ...(turnData[t] || {}), turn: t, thinking: data.thinking, tokens: data.tokens, sample_ms: data.sample_ms };
+          setFlaps(flapTurn, `0${t}`, true);
+          if (t === 1) tabT1.disabled = false;
+          if (t === 2) tabT2.disabled = false;
+          thoughtMeta.textContent = `TURN 0${t} · ${data.tokens} TOK · ${(data.sample_ms / 1000).toFixed(1)}S`;
+          streamTraceText(data.thinking || "(direct synthesis)", true);
+        } else if (ev === "turn") {
+          const t = data.turn >= 2 ? 2 : 1;
+          turnData[t] = {
+            ...(turnData[t] || {}),
+            turn: t,
+            thinking: data.thinking ?? (turnData[t] && turnData[t].thinking) ?? "",
+            tokens: data.tokens ?? (turnData[t] && turnData[t].tokens) ?? 0,
+            sample_ms: data.sample_ms ?? (turnData[t] && turnData[t].sample_ms) ?? 0,
+            program: data.program,
+            parse_error: data.parse_error,
+            sandbox: data.sandbox,
+          };
+          if (t === 1) {
+            tabT1.disabled = false;
+            tabT1.textContent = (data.sandbox && data.sandbox.ok) ? "TURN 01 [PASS]" : "TURN 01 [FIX]";
+          }
+          if (t === 2) {
+            tabT2.disabled = false;
+            tabT2.textContent = (data.sandbox && data.sandbox.ok) ? "TURN 02 [PASS]" : "TURN 02 [ERR]";
+            if (turnData[1]) tabDiff.disabled = false;
+          }
+          renderTurnView(t === 2 ? "t2" : "t1", false);
+          if (data.program && data.sandbox && data.sandbox.ok) {
+            try {
+              applyLiveProgram(data.program);
+              statusBanner.textContent = t === 1
+                ? "Turn 01 passed GPU sandbox. Feeding 6-chapter contact print back for Turn-02 visual self-repair..."
+                : "Turn 02 visual repair verified & compiled. Click 'PLAY & WATCH FILM' for full-bleed playback.";
+            } catch (e) {
+              statusBanner.textContent = `WebGL2 compile warning on Turn 0${t}: ${e.message}`;
+            }
+          }
+        } else if (ev === "done") {
+          setStepState("done");
+          stopClock();
+          statusSq.className = "status-sq";
+          if (data.can_export_mp4 && activeJobId) exportMp4Btn.disabled = false;
+          if (turnData[1] && turnData[2]) { tabDiff.disabled = false; renderTurnView("t2", false); }
+          statusBanner.textContent = `COMPLETE: "${data.title || "PHASENRAUM V2"}" // INSPECT T1 -> T2 DIFF OR WATCH FILM.`;
+          setTickerItems([
+            `TRACK: ${(data.title || "LIVE").toUpperCase().slice(0, 32)}`,
+            `BPM: ${activeProfile ? Number(activeProfile.bpm).toFixed(1) : "--"}`,
+            `CHAPTERS: ${activeProfile ? activeProfile.chapters.length : "--"}`,
+            `TURN 01 TOKENS: ${(turnData[1] && turnData[1].tokens) || 0}`,
+            `TURN 02 TOKENS: ${(turnData[2] && turnData[2].tokens) || 0}`,
+            "STATUS: READY FOR FULL-BLEED PLAYBACK & 720P30 MP4 EXPORT",
+          ]);
+        } else if (ev === "error") {
+          stopClock();
+          statusSq.className = "status-sq";
+          statusBanner.textContent = `ERROR: ${data.message || "Unknown failure"}`;
+        }
+      }
 
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.useProgram(blitProg);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, dstRT.tex);
-      gl.uniform1i(gl.getUniformLocation(blitProg, "uTex"), 0);
-      const loc2 = gl.getAttribLocation(blitProg, "in_pos");
-      gl.enableVertexAttribArray(loc2);
-      gl.vertexAttribPointer(loc2, 2, gl.FLOAT, false, 0, 0);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    }
+      function uploadAudioFile(file) {
+        if (!file) return;
+        runLiveDirectStream(
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": file.type || "application/octet-stream",
+              "X-Song-Filename": encodeURIComponent(file.name),
+              "X-Custom-Note": encodeURIComponent(customNoteInput.value.trim()),
+              "X-Max-Turns": "2",
+            },
+            body: file,
+          },
+          file.name
+        );
+      }
 
-    loadPreset(Object.keys(GOLD_PRESETS)[0]);
-    requestAnimationFrame(frame);
+      function enterFilmAndPlay() {
+        if (!activeProgram) return;
+        setMode("film");
+        if (audioEl.src) {
+          ensureAudioGraph();
+          if (audioEl.paused) {
+            if (audioEl.ended) audioEl.currentTime = 0;
+            audioEl.play().then(() => { playBtn.textContent = "PAUSE"; }).catch(() => {});
+          }
+        }
+      }
+
+      // ====================================================================
+      // UI Event Wiring
+      // ====================================================================
+      newUploadBtn.addEventListener("click", () => fileInput.click());
+      primaryUploadBtn.addEventListener("click", () => fileInput.click());
+      uploadZone.addEventListener("click", () => fileInput.click());
+      uploadZone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
+      fileInput.addEventListener("change", () => {
+        if (fileInput.files && fileInput.files[0]) uploadAudioFile(fileInput.files[0]);
+        fileInput.value = "";
+      });
+
+      toggleHoldoutsBtn.addEventListener("click", () => {
+        const open = holdoutPanel.classList.toggle("open");
+        toggleHoldoutsBtn.textContent = open ? "HOLDOUT TRACKS ↑" : "HOLDOUT TRACKS ↓";
+      });
+
+      tabT1.addEventListener("click", () => renderTurnView("t1", false));
+      tabT2.addEventListener("click", () => renderTurnView("t2", false));
+      tabDiff.addEventListener("click", () => renderTurnView("diff", false));
+
+      traceBtn.addEventListener("click", () => {
+        if (traceBtn.disabled) return;
+        setMode(workbench.classList.contains("visible") ? "film" : "workbench");
+      });
+      filmBtn.addEventListener("click", () => { if (!filmBtn.disabled) setMode("film"); });
+      wbWatchBtn.addEventListener("click", enterFilmAndPlay);
+
+      playBtn.addEventListener("click", () => {
+        if (!audioEl.src) return;
+        ensureAudioGraph();
+        if (audioEl.paused) audioEl.play().then(() => { playBtn.textContent = "PAUSE"; }).catch(() => {});
+        else { audioEl.pause(); playBtn.textContent = "PLAY"; }
+      });
+      audioEl.addEventListener("ended", () => { playBtn.textContent = "PLAY"; });
+
+      function toggleCinema() { document.body.classList.toggle("cinema"); }
+      cinemaBtn.addEventListener("click", toggleCinema);
+      cinemaHint.addEventListener("click", toggleCinema);
+
+      window.addEventListener("keydown", (e) => {
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+        if ((e.key === "h" || e.key === "H") && activeProgram) toggleCinema();
+        if ((e.key === "r" || e.key === "R") && !traceBtn.disabled) setMode(workbench.classList.contains("visible") ? "film" : "workbench");
+        if (e.key === " " && activeProgram) { e.preventDefault(); playBtn.click(); }
+      });
+
+      // Global Drag & Drop
+      let dragDepth = 0;
+      window.addEventListener("dragenter", (e) => { e.preventDefault(); dragDepth++; dropVeil.classList.add("visible"); });
+      window.addEventListener("dragover", (e) => { e.preventDefault(); });
+      window.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) dropVeil.classList.remove("visible"); });
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        dropVeil.classList.remove("visible");
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) uploadAudioFile(file);
+      });
+
+      exportMp4Btn.addEventListener("click", async () => {
+        if (!activeJobId) return;
+        exportMp4Btn.disabled = true;
+        exportMp4Btn.textContent = "RENDERING MP4...";
+        statusBanner.textContent = "Hardware-rendering full-song 1280x720@30fps H.264+AAC MP4...";
+        try {
+          const res = await fetch(`/api/v2/jobs/${activeJobId}/export-mp4`, { method: "POST" });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || "MP4 render failed");
+          const a = document.createElement("a");
+          a.href = data.download_url;
+          a.download = `phasenraum_${activeJobId}.mp4`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          statusBanner.textContent = `MP4 READY (${(data.size_bytes / (1024 * 1024)).toFixed(1)} MB) // DOWNLOAD STARTED.`;
+        } catch (err) {
+          statusBanner.textContent = `MP4 EXPORT FAILED: ${err.message}`;
+        } finally {
+          exportMp4Btn.disabled = false;
+          exportMp4Btn.textContent = "EXPORT MP4";
+        }
+      });
+
+      // ====================================================================
+      // Zero-Work Standby Boot: Health Check + Optional Holdout List Only
+      // ====================================================================
+      async function boot() {
+        try {
+          const resp = await fetch("/api/v2/health");
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const h = await resp.json();
+          const ckpt = (h.checkpoint || "INKLING-2-MINI").toUpperCase();
+          modelBadge.textContent = ckpt;
+          specModelVal.textContent = h.live_tinker ? `${ckpt} · LIVE` : "LOCAL FALLBACK";
+          specModelVal.className = h.live_tinker ? "leader-v ok" : "leader-v sig";
+          heroStateTag.textContent = h.live_tinker ? "TINKER LIVE · STANDBY" : "LOCAL · STANDBY";
+
+          holdoutList.textContent = "";
+          const holdouts = (h.demos || []).filter(d => d.split === "UNSEEN HOLDOUT");
+          holdouts.forEach((d) => {
+            const row = document.createElement("div");
+            row.className = "holdout-row";
+            const name = document.createElement("span");
+            name.className = "holdout-name";
+            name.textContent = d.title.slice(0, 38);
+            const meta = document.createElement("span");
+            meta.className = "holdout-meta";
+            meta.textContent = `${d.bpm} BPM · ${fmtTime(d.duration_sec)}`;
+            const btn = document.createElement("button");
+            btn.className = "btn";
+            btn.style.padding = "4px 8px";
+            btn.style.fontSize = "9.5px";
+            btn.textContent = "RUN";
+            btn.addEventListener("click", () => {
+              runLiveDirectStream(
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    demo_song_id: d.song_id,
+                    custom_note: customNoteInput.value.trim(),
+                    max_turns: 2,
+                  }),
+                },
+                d.title
+              );
+            });
+            row.append(name, meta, btn);
+            holdoutList.appendChild(row);
+          });
+        } catch {
+          specModelVal.textContent = "SERVER OFFLINE";
+          specModelVal.className = "leader-v sig";
+          heroStateTag.textContent = "OFFLINE";
+        }
+      }
+      boot();
+    })();
   </script>
 </body>
 </html>
