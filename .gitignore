@@ -18,3 +18,8 @@ data/
 .DS_Store
 node_modules/
 reports/v2_eval_*/*/
+reports/v3_eval/*/*/
+reports/v3_showcase/*.mp4
+*.mp4
+release_bundle/
+dist/

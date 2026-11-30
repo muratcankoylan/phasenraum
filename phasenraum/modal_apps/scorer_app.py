@@ -156,6 +156,8 @@ class NeuralScorer:
         self.clap_id = "laion/clap-htsat-unfused"
         self.clap_proc = ClapProcessor.from_pretrained(self.clap_id)
         self.clap_model = ClapModel.from_pretrained(self.clap_id).to(self.device).eval()
+        self._siglip_text_cache: dict[tuple[str, ...], Any] = {}
+        self._clap_text_cache: dict[tuple[str, ...], Any] = {}
 
     def _encode_fused_vision_cpu(self, imgs: list[Any], *, use_macro_fluid_text: bool = False):
         """Serialize processor + GPU forward passes under lock and return finite CPU float32 numpy arrays."""
@@ -216,6 +218,44 @@ class NeuralScorer:
         imgs = _decode_rgb_images(images_b64)
         fused_np, _ = self._encode_fused_vision_cpu(imgs)
         return fused_np.tolist()
+
+    @modal.method()
+    def rank_images_by_text(
+        self,
+        images_b64: list[str],
+        pos_prompts: list[str],
+        neg_prompts: list[str],
+    ) -> list[float]:
+        """Score candidate CC0 images by SigLIP 2 (max_pos - max_neg) alignment for clean bank curation."""
+        import torch
+
+        if not images_b64:
+            return []
+        imgs = _decode_rgb_images(images_b64)
+        all_prompts = list(pos_prompts) + list(neg_prompts)
+        n_pos = len(pos_prompts)
+        with self._inference_lock, torch.inference_mode():
+            si = self.siglip_proc(images=imgs, return_tensors="pt").to(self.device)
+            if "pixel_values" in si:
+                si["pixel_values"] = si["pixel_values"].to(dtype=self.siglip_dtype)
+            so = self.siglip_model.get_image_features(**si)
+            sf = torch.nn.functional.normalize(
+                (so.pooler_output if hasattr(so, "pooler_output") else so).float(), dim=-1
+            )
+            ti = self.siglip_proc(
+                text=all_prompts, padding="max_length", max_length=64, truncation=True, return_tensors="pt"
+            ).to(self.device)
+            to = self.siglip_model.get_text_features(**ti)
+            tf = torch.nn.functional.normalize(
+                (to.pooler_output if hasattr(to, "pooler_output") else to).float(), dim=-1
+            )
+            sims = (sf @ tf.T).cpu().numpy()
+        scores: list[float] = []
+        for row in sims:
+            p_max = float(row[:n_pos].max()) if n_pos > 0 else 0.0
+            n_max = float(row[n_pos:].max()) if len(row) > n_pos else 0.0
+            scores.append(round(p_max - n_max, 4))
+        return scores
 
     @modal.method()
     def embed_images_dino(self, images_b64: list[str]) -> list[list[float]]:
@@ -407,6 +447,220 @@ class NeuralScorer:
         if not all(np.isfinite(v) for v in out.values()):
             raise RuntimeError(f"Non-finite v2 macro-fluid scorer output: {out}")
         return out
+
+    @modal.method()
+    def score_v3_visual_craft(
+        self,
+        chapter_images_b64: list[str],
+        style_pos_vecs: list[list[float]],
+        neg_bank_vecs: list[list[float]],
+        other_style_centroids: list[list[float]],
+        pos_text_prompts: list[str],
+        neg_text_prompts: list[str],
+    ) -> dict[str, float]:
+        """Non-circular v3 multi-style DINOv3+SigLIP2 visual craft + style specificity scorer."""
+        import numpy as np
+        import torch
+
+        if not chapter_images_b64:
+            raise ValueError("chapter_images_b64 must be non-empty")
+        imgs = _decode_rgb_images(chapter_images_b64)
+
+        text_key = tuple(pos_text_prompts) + ("||",) + tuple(neg_text_prompts)
+        all_prompts = list(pos_text_prompts) + list(neg_text_prompts)
+
+        with self._inference_lock, torch.inference_mode():
+            # DINOv3 FP32
+            dino_batch = torch.stack([self.dinov3_transform(im) for im in imgs]).to(
+                device=self.device, dtype=torch.float32
+            )
+            d_feat = torch.nn.functional.normalize(self.dinov3_model(dino_batch).float(), dim=-1)
+
+            # SigLIP 2 BF16/FP32
+            sig_in = self.siglip_proc(images=imgs, return_tensors="pt").to(self.device)
+            if "pixel_values" in sig_in:
+                sig_in["pixel_values"] = sig_in["pixel_values"].to(dtype=self.siglip_dtype)
+            s_out = self.siglip_model.get_image_features(**sig_in)
+            s_feat = torch.nn.functional.normalize(
+                (s_out.pooler_output if hasattr(s_out, "pooler_output") else s_out).float(), dim=-1
+            )
+
+            fused = torch.nn.functional.normalize(torch.cat([d_feat, s_feat], dim=-1), dim=-1)
+
+            if text_key not in self._siglip_text_cache:
+                t_in = self.siglip_proc(
+                    text=all_prompts, padding="max_length", max_length=64, truncation=True, return_tensors="pt"
+                ).to(self.device)
+                t_out = self.siglip_model.get_text_features(**t_in)
+                t_feat = t_out.pooler_output if hasattr(t_out, "pooler_output") else t_out
+                t_norm = torch.nn.functional.normalize(t_feat.float(), dim=-1)
+                if len(self._siglip_text_cache) > 64:
+                    self._siglip_text_cache.clear()
+                self._siglip_text_cache[text_key] = t_norm
+
+            t_bank = self._siglip_text_cache[text_key]
+            txt_sims = (s_feat @ t_bank.T).mean(dim=0)
+            if not (torch.isfinite(fused).all() and torch.isfinite(txt_sims).all()):
+                raise RuntimeError("Non-finite GPU outputs in score_v3_visual_craft")
+
+            embs = fused.cpu().numpy().astype(np.float32)
+            txt_np = txt_sims.cpu().numpy().astype(np.float32)
+
+        embed_dim = int(embs.shape[1])
+        pos_mat = np.stack([_validate_unit_vec(v, embed_dim, f"pos[{i}]") for i, v in enumerate(style_pos_vecs)], axis=0)
+        neg_mat = np.stack([_validate_unit_vec(v, embed_dim, f"neg[{i}]") for i, v in enumerate(neg_bank_vecs)], axis=0)
+
+        pos_cos = embs @ pos_mat.T
+        neg_cos = embs @ neg_mat.T
+        k = min(3, pos_cos.shape[1])
+        mean_pos = float(np.mean(np.sort(pos_cos, axis=1)[:, -k:].mean(axis=1)))
+        mean_neg = float(np.mean(neg_cos.max(axis=1)))
+        anti_margin = mean_pos - mean_neg
+
+        # Cross-style contrastive specificity: reward matching target CC0 style over other styles
+        mean_emb = embs.mean(axis=0)
+        mean_emb = mean_emb / max(1e-8, float(np.linalg.norm(mean_emb)))
+        pos_cent = pos_mat.mean(axis=0)
+        pos_cent = pos_cent / max(1e-8, float(np.linalg.norm(pos_cent)))
+        tgt_cent_cos = float(np.dot(mean_emb, pos_cent))
+        if other_style_centroids:
+            other_mat = np.stack(
+                [_validate_unit_vec(v, embed_dim, f"other[{i}]") for i, v in enumerate(other_style_centroids)], axis=0
+            )
+            max_other_cos = float(np.max(other_mat @ mean_emb))
+            style_margin = tgt_cent_cos - max_other_cos
+            r_style_spec = float(np.clip((style_margin + 0.03) / 0.18, 0.0, 1.0))
+        else:
+            max_other_cos = 0.0
+            style_margin = tgt_cent_cos
+            r_style_spec = float(np.clip((tgt_cent_cos - 0.35) / 0.40, 0.0, 1.0))
+
+        # Calibrated for real CC0 photographic/scientific anchors (slightly lower raw cos than self-renders!)
+        abs_bank = float(np.clip((mean_pos - 0.38) / 0.36, 0.0, 1.0))
+        rel_bank = float(np.clip((anti_margin + 0.01) / 0.24, 0.0, 1.0))
+
+        n_pos = len(pos_text_prompts)
+        txt_pos = float(np.max(txt_np[:n_pos])) if n_pos > 0 else 0.0
+        txt_neg = float(np.max(txt_np[n_pos:])) if len(txt_np) > n_pos else 0.0
+        r_text = float(np.clip(((txt_pos - txt_neg) + 0.015) / 0.13, 0.0, 1.0))
+
+        # Chiaroscuro dynamic range + dark ground + anti-washout + inter-chapter palette arc
+        chiaro_scores: list[float] = []
+        ch_mean_rgbs: list[np.ndarray] = []
+        for im in imgs:
+            arr = np.asarray(im, dtype=np.float32) / 255.0
+            ch_mean_rgbs.append(arr.mean(axis=(0, 1)))
+            luma = 0.2126 * arr[:, :, 0] + 0.7152 * arr[:, :, 1] + 0.0722 * arr[:, :, 2]
+            p10 = float(np.percentile(luma, 10))
+            p95 = float(np.percentile(luma, 95))
+            mean_l = float(np.mean(luma))
+            dyn = float(np.clip((p95 - p10) / 0.45, 0.0, 1.0))
+            dark_ground = float(np.clip(1.0 - max(0.0, p10 - 0.14) / 0.28, 0.0, 1.0))
+            not_washed = float(np.clip(1.0 - max(0.0, mean_l - 0.48) / 0.24, 0.0, 1.0))
+            chiaro_scores.append(0.42 * dyn + 0.36 * dark_ground + 0.22 * not_washed)
+        r_chiaroscuro = float(np.mean(chiaro_scores))
+
+        if len(ch_mean_rgbs) >= 2:
+            rgb_mat = np.stack(ch_mean_rgbs, axis=0)
+            rgb_norm = rgb_mat / (np.linalg.norm(rgb_mat, axis=1, keepdims=True) + 1e-5)
+            r_palette_arc = float(np.clip(float(np.mean(np.std(rgb_norm, axis=0))) / 0.085, 0.0, 1.0))
+        else:
+            r_palette_arc = 0.5
+
+        if embs.shape[0] >= 2:
+            gram = embs @ embs.T
+            off_diag = gram[~np.eye(embs.shape[0], dtype=bool)]
+            mean_pair_cos = float(np.mean(off_diag))
+            ch_div = float(np.clip((0.92 - mean_pair_cos) / 0.18, 0.0, 1.0))
+        else:
+            mean_pair_cos = 1.0
+            ch_div = 0.5
+
+        visual_craft = float(
+            np.clip(
+                0.20 * abs_bank
+                + 0.16 * rel_bank
+                + 0.18 * r_style_spec
+                + 0.16 * r_text
+                + 0.14 * r_chiaroscuro
+                + 0.08 * ch_div
+                + 0.08 * r_palette_arc,
+                0.0,
+                1.0,
+            )
+        )
+        out = {
+            "mean_pos_cos": round(mean_pos, 4),
+            "mean_neg_cos": round(mean_neg, 4),
+            "anti_margin": round(anti_margin, 4),
+            "style_margin": round(style_margin, 4),
+            "r_style_spec": round(r_style_spec, 4),
+            "r_text_style": round(r_text, 4),
+            "r_chiaroscuro": round(r_chiaroscuro, 4),
+            "r_palette_arc": round(r_palette_arc, 4),
+            "chapter_diversity": round(ch_div, 4),
+            "visual_craft_score": round(visual_craft, 4),
+        }
+        if not all(np.isfinite(v) for v in out.values()):
+            raise RuntimeError(f"Non-finite v3 visual craft output: {out}")
+        return out
+
+    @modal.method()
+    def extract_clap_timbres(
+        self,
+        wavs_b64: dict[str, str],
+        timbre_prompts: list[tuple[str, str]],
+        top_k: int = 6,
+    ) -> dict[str, list[tuple[str, float]]]:
+        """Score WAV slices against musical timbre descriptors using LAION-CLAP Unfused on GPU."""
+        import librosa
+        import numpy as np
+        import torch
+
+        if not wavs_b64 or not timbre_prompts:
+            return {}
+        names = [p[0] for p in timbre_prompts]
+        texts = [p[1] for p in timbre_prompts]
+        t_key = tuple(texts)
+
+        decoded: list[tuple[str, np.ndarray]] = []
+        for k, b64 in wavs_b64.items():
+            if not b64:
+                continue
+            with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+                tmp.write(base64.b64decode(b64))
+                tmp.flush()
+                y, _ = librosa.load(tmp.name, sr=48000, mono=True)
+            if y.size > 0 and np.isfinite(y).all():
+                decoded.append((k, y))
+        if not decoded:
+            return {}
+
+        with self._inference_lock, torch.inference_mode():
+            if t_key not in self._clap_text_cache:
+                tin = self.clap_proc(text=texts, return_tensors="pt", padding=True).to(self.device)
+                t_out = self.clap_model.get_text_features(**tin)
+                t_emb = torch.nn.functional.normalize(
+                    (t_out.pooler_output if hasattr(t_out, "pooler_output") else t_out).float(), dim=-1
+                )
+                self._clap_text_cache[t_key] = t_emb
+            t_emb = self._clap_text_cache[t_key]
+
+            ain = self.clap_proc(
+                audio=[y for _, y in decoded], sampling_rate=48000, return_tensors="pt", padding=True
+            ).to(self.device)
+            a_out = self.clap_model.get_audio_features(**ain)
+            a_emb = torch.nn.functional.normalize(
+                (a_out.pooler_output if hasattr(a_out, "pooler_output") else a_out).float(), dim=-1
+            )
+            sims = (a_emb @ t_emb.T).cpu().numpy()
+
+        result: dict[str, list[tuple[str, float]]] = {}
+        for idx, (sec_key, _) in enumerate(decoded):
+            row = sims[idx]
+            order = np.argsort(row)[::-1][:top_k]
+            result[sec_key] = [(names[j], round(float(row[j]), 4)) for j in order]
+        return result
 
     @modal.method()
     def score_audio_clap(self, wav_b64: str, text_prompts: list[str]) -> dict[str, float]:
