@@ -151,11 +151,22 @@ def test_update_audio_manifest_deduplicates_by_clip_id(tmp_path: Path):
 
 
 def test_player_presets_and_html_hardening():
+    from phasenraum.schema import SynaesthesiaArtifact
+    from phasenraum.scorers.ast_gate import check_ast_gate
+
     presets_path = Path("player/presets.js")
     assert presets_path.exists()
     text = presets_path.read_text(encoding="utf-8")
     for style_id in get_gold_artifacts():
         assert f'"{style_id}"' in text
+
+    showcase_files = sorted(Path("reports/showcase").glob("*.json"))
+    assert len(showcase_files) >= 2
+    for fp in showcase_files:
+        art = SynaesthesiaArtifact.model_validate_json(fp.read_text(encoding="utf-8"))
+        gate = check_ast_gate(art)
+        assert gate.passed, f"Showcase artifact {fp.name} failed AST gate: {gate.reasons}"
+        assert f'"{fp.stem}"' in text
 
     html = Path("player/index.html").read_text(encoding="utf-8")
     assert "trackList.innerHTML" not in html

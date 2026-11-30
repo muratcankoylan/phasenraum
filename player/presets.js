@@ -313,5 +313,83 @@ export const GOLD_PRESETS = {
     ],
     "audio_dsp": "function init(sr, P, H) {\n  return {\n    acidFlt: H.makeFilter(),\n    hFlt: H.makeFilter(),\n    del: H.makeDelay(0.5, sr),\n    aPh: 0,\n  };\n}\nfunction sample(t, n, sr, P, S, H) {\n  const bpm = 135.0;\n  const beats = t * bpm / 60.0;\n  const bp = beats % 1.0;\n  const bar = (beats / 4.0) % 4.0;\n  const s16 = Math.floor(beats * 4.0);\n  const sPh = (beats * 4.0) % 1.0;\n\n  const k = H.kick(bp, 168, 45, 0.21, 1.80);\n\n  const notes = [0, 3, 0, 7, 10, 0, 5, 3, 0, 12, 7, 3, 0, 5, 10, 7];\n  const f = 51.91 * Math.pow(2.0, notes[s16 % 16] / 12.0);\n  S.aPh += f / sr;\n  const env = Math.exp(-sPh * 9.0);\n  const cut = P.pCut + 2100.0 * env * (0.6 + 0.4 * Math.sin(bar * 1.57));\n  const acid = H.wavefold(H.acidFilter(H.osc(S.aPh, 2), S.acidFlt, cut, 0.72, 1.9), P.pFold) * H.sidechain(bp, 0.78) * 0.48;\n  const echo = H.dubDelay(acid * 0.4, S.del, 0.333, 0.45, 2200);\n\n  const clap = (s16 % 8 === 4) ? H.biquad(H.hatNoise(n), S.hFlt, 1600, 1.1, 2) * Math.exp(-sPh * 11.5) * 0.52 : 0;\n  const hat = H.biquad(H.hatNoise(n + 7), S.hFlt, 8200, 1.5, 1) * ((s16 % 2 === 1) ? 0.28 : 0.08) * Math.exp(-sPh * 14.0);\n\n  const l = H.softClip(k * 0.82 + acid + echo * 0.38 + clap + hat);\n  const ri = H.softClip(k * 0.82 + acid * 0.88 + echo * 0.48 + clap + hat * 1.12);\n  return [l, ri, acid * 1.8, clap * 2.2, env, k];\n}",
     "visual_shader": "vec4 shade(vec2 uv, float t) {\n    vec2 p = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0);\n    float grain = paperGrain(uv * 2.4);\n\n    // Photocopied underground flyer: sliced brutalist circle + diagonal bar mask\n    vec2 rp = opRepeatPolar(p, 6.0);\n    float dDisk = sdCircle(p + vec2(0.06 * sin(t + uLowMid), 0.0), 0.28 + 0.11 * uKickEnv);\n    float dCut = sdBox(p - vec2(0.0, 0.14 * uAudioMath.x), vec2(0.52, 0.065 + 0.04 * uSub));\n    float dSpoke = sdBox(rp - vec2(0.24, 0.0), vec2(0.14 + 0.06 * uHighMid, 0.018));\n\n    // High-contrast xerox halftone screen dot field\n    vec2 cell = fract(p * uP0) - 0.5;\n    float tone = clamp(0.46 - dDisk * 1.35 + 0.28 * uEnergy + (grain - 0.5) * 0.22, 0.04, 0.62);\n    float dots = smoothstep(tone, tone - 0.08, length(cell));\n    float hatch = inkHatch(p, 0.78 + 0.25 * uBarPhase, uP0 * 0.9, 0.08);\n\n    // Distressed xerox ink edge bleed\n    float maskEdge = watercolorEdge(min(dDisk, dSpoke), 0.06, grain);\n\n    vec3 tonerBlack = vec3(0.022, 0.023, 0.026);\n    vec3 newsprint = vec3(0.58, 0.59, 0.57) - grain * 0.16;\n    vec3 crimson = vec3(0.84, 0.09, 0.11);\n\n    vec3 col = mix(tonerBlack, newsprint, clamp(dots * 0.75 + maskEdge * 0.35 + hatch * 0.14 * uHigh, 0.0, 0.88));\n    // Hard brutalist diagonal black-out cut + surgical crimson overprint\n    float cutMask = smoothstep(0.008, -0.006, dCut);\n    col = mix(col, tonerBlack, cutMask * 0.88);\n    float redBar = smoothstep(0.008, -0.004, sdBox(p - vec2(-0.14 * uAudioMath.x, -0.18), vec2(0.26, 0.036 + 0.025 * uOnset)));\n    col = mix(col, crimson, clamp(redBar * uP1 * (0.7 + 0.3 * uKickEnv) + smoothstep(0.014, 0.0, abs(dDisk)) * 0.55 * uP1, 0.0, 0.95));\n    return vec4(col, 1.0);\n}"
+  },
+  "rl_final_ferrofluid_coupled": {
+    "meta": {
+      "title": "[RL Zero-Shot] Ferrofluid Obsidian Spikes",
+      "mode": "coupled_av",
+      "style_id": "ferrofluid_obsidian_spikes",
+      "subgenre": "acid_303",
+      "math_family": "polar_standing_wave_rosette",
+      "bpm": 134.0,
+      "duration_sec": 6.0
+    },
+    "params": [
+      {
+        "name": "p_cutoff",
+        "min": 300.0,
+        "max": 3200.0,
+        "default": 1500.0
+      },
+      {
+        "name": "p_res",
+        "min": 2.0,
+        "max": 14.0,
+        "default": 9.0
+      },
+      {
+        "name": "p_drive",
+        "min": 0.2,
+        "max": 1.5,
+        "default": 0.85
+      },
+      {
+        "name": "p_spikes",
+        "min": 3.0,
+        "max": 12.0,
+        "default": 6.0
+      }
+    ],
+    "audio_dsp": "function init(sr, P, H){\n  return { filt: H.makeFilter(), hp: H.makeFilter(), dly: H.makeDelay(0.5, sr) };\n}\nfunction sample(t, n, sr, P, S, H){\n  var bpm = 134.0;\n  var beat = t * bpm / 60.0;\n  var beatPhase = beat - Math.floor(beat);\n  var bar = Math.floor(beat / 4);\n  var barPhase = (beat / 4) - Math.floor(beat / 4);\n  var kick = H.kick(beatPhase, 140, 42, 0.26, 1.35);\n  var six = beat * 4;\n  var si = Math.floor(six);\n  var ph16 = six - si;\n  var degs = [0,0,3,0,5,0,7,3,0,0,3,5,7,3,0,2];\n  var deg = degs[si % 16] + (bar % 2 === 1 ? 0 : 0);\n  var f = H.scaleFreq(36, 0, deg + (bar === 3 ? 3 : 0));\n  var bassOsc = H.osc(f * t, 3);\n  var cutoff = P.p_cutoff * (0.65 + 0.55 * Math.sin(barPhase * 6.2831) + 0.2 * Math.sin(six * 0.5));\n  var bass = H.acidFilter(bassOsc, S.filt, cutoff, P.p_res, P.p_drive);\n  var pulses = Math.max(1, Math.round(P.p_spikes));\n  var gate = H.euclid(si, pulses, 16) ? 1.0 : 0.18;\n  bass *= gate;\n  var hatGate = (si % 2 === 1) ? Math.exp(-ph16 * 18.0) : (si % 4 === 2 ? Math.exp(-ph16 * 26.0) * 0.55 : 0.0);\n  var hat = H.osc(8200.0 * t, 3) * hatGate;\n  var hatHp = H.biquad(hat, S.hp, 6800.0, 1.0, 1);\n  var side = H.sidechain(beatPhase, 0.70);\n  bass *= side;\n  var rum = H.rumble(kick, S.dly, 180.0, 0.35);\n  var m0 = Math.min(1.0, Math.abs(kick));\n  var m1 = Math.min(1.0, Math.abs(bass));\n  var m2 = Math.min(1.0, Math.abs(hatHp));\n  var out = kick * 0.95 + bass * 0.58 + hatHp * 0.42 + rum * 0.24;\n  out = H.softClip(out) * 0.85;\n  return [out, out, m0, m1, m2, barPhase];\n}",
+    "visual_shader": "vec4 shade(vec2 uv, float t){\n  vec2 p = uv - 0.5;\n  p.x *= uRes.x / uRes.y;\n  float r = length(p);\n  float ang = atan(p.y, p.x);\n  float bar = uAudioMath.w;\n  float rot = t * 0.22 + bar * 1.5708;\n  float arms = uP3 + uAudioMath.y * 2.0;\n  vec2 cn = curlNoise(vec2(cos(ang), sin(ang)) * 1.8 + vec2(t * 0.15, -t * 0.11));\n  float wob = fbm(vec2(cos(ang) * 2.2, sin(ang) * 2.2) + cn * 1.5, 4);\n  float wave = sin(ang * arms + r * (5.0 + uP0 * 0.0012) - rot * 2.0 + wob * 2.6);\n  float spike = 0.24 + 0.16 * wave + 0.06 * wob + uP2 * 0.07 + uSub * 0.07 + uAudioMath.y * 0.05;\n  float inside = smoothstep(0.014, -0.014, r - spike);\n  float edgeW = 14.0 + uP1 * 6.0;\n  float edge = exp(-pow((r - spike) * edgeW, 2.0));\n  float wave2 = sin(ang * (arms * 2.0) - rot * 1.4 + wob * 3.0);\n  float spike2 = 0.40 + 0.10 * wave2 + 0.04 * wob;\n  float inside2 = smoothstep(0.02, -0.02, r - spike2);\n  float edge2 = exp(-pow((r - spike2) * (edgeW * 0.6), 2.0));\n  float oil = fbm(uv * 3.0 + vec2(t * 0.06, -t * 0.05), 3);\n  vec3 col = vec3(0.010, 0.010, 0.018) + vec3(0.09, 0.07, 0.20) * oil * 0.40;\n  col += radialGlow(r, 0.80, vec3(0.09, 0.07, 0.19)) * (0.45 + uSub * 1.1 + uKickEnv * 0.5);\n  col += vec3(0.30, 0.32, 0.42) * edge2 * 0.18 * (0.4 + uLowMid);\n  col += vec3(0.05, 0.05, 0.10) * inside2 * 0.25;\n  vec3 vor = voronoi(vec2(ang * 2.5, r * 8.0 - t * 0.7));\n  float streak = vor.x * 0.6 + vor.y * 0.4;\n  vec3 body = vec3(0.018, 0.018, 0.032) + vec3(0.06, 0.06, 0.11) * streak;\n  col = mix(col, body, inside);\n  float rim = edge * (0.55 + 0.45 * sin(ang * arms * 2.0 - t * 3.2 + wob * 3.0));\n  rim *= (0.30 + uKickEnv * 1.35 + uHigh * 0.40 + uAudioMath.z * 0.6);\n  col += vec3(0.72, 0.77, 0.86) * rim * 1.25;\n  float ridge = pow(abs(wave), 0.32);\n  col += vec3(0.50, 0.56, 0.68) * ridge * ridge * inside * (0.12 + uHighMid * 0.30);\n  float sheen = inside * smoothstep(0.35, 0.85, streak) * uLowMid;\n  col += vec3(0.22, 0.16, 0.48) * sheen * 0.45;\n  float ring = exp(-pow((r - 0.44) * 38.0, 2.0)) * 0.05 * (0.5 + uOnset);\n  col += vec3(0.5, 0.5, 0.6) * ring;\n  float core = smoothstep(0.10, 0.0, r);\n  col += vec3(0.55, 0.60, 0.72) * core * (0.10 + uKickEnv * 0.35);\n  col *= 1.0 - smoothstep(0.35, 0.9, r) * 0.85;\n  col += paperGrain(uv * 3.0) * 0.04;\n  return vec4(col, 1.0);\n}"
+  },
+  "rl_final_lidar_coupled": {
+    "meta": {
+      "title": "[RL Zero-Shot] Infrared Bunker LiDAR Groove",
+      "mode": "coupled_av",
+      "style_id": "infrared_bunker_lidar",
+      "subgenre": "hypnotic_minimal",
+      "math_family": "euclidean_fm_contour",
+      "bpm": 136.2,
+      "duration_sec": 6.0
+    },
+    "params": [
+      {
+        "name": "p_cutoff",
+        "min": 300.0,
+        "max": 2600.0,
+        "default": 1100.0
+      },
+      {
+        "name": "p_fm",
+        "min": 0.2,
+        "max": 2.2,
+        "default": 1.15
+      },
+      {
+        "name": "p_res",
+        "min": 1.0,
+        "max": 12.0,
+        "default": 6.5
+      },
+      {
+        "name": "p_scan",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.45
+      }
+    ],
+    "audio_dsp": "function init(sr,P,H){ return { bass:H.makeFilter(), pulse:H.makeFilter(), hat:H.makeFilter(), dub:H.makeDelay(1.2,sr), rum:H.makeDelay(0.5,sr), seed:777 }; }\nfunction sample(t,n,sr,P,S,H){\n var bpm=136.2, beatLen=60/bpm, barLen=beatLen*4;\n var beat=(t/beatLen)%1;\n var bar=Math.floor(t/barLen)%8;\n var barPhase=(t/barLen)%1;\n var step=Math.floor((t/beatLen)*4)%16;\n var kick=H.kick(beat,58,34,0.30,1.18);\n var rootMidi=36+(bar%4);\n var root=H.scaleFreq(rootMidi,0,0);\n var bassOsc=H.osc(t*root,2);\n var bassCut=P.p_cutoff*(0.66+0.55*barPhase);\n var bass=H.acidFilter(bassOsc,S.bass,bassCut,P.p_res,1.38);\n var eu=H.euclid(step,5+(bar%2),16);\n var fm=H.fm(t*root*2,t*root*4,P.p_fm*3.0);\n var pulse=H.osc(t*root*2,3)*eu;\n var pulseF=H.acidFilter(pulse*0.52+fm*0.24*eu,S.pulse,P.p_cutoff*2.0,P.p_res*0.75,1.22);\n var hat=H.hatNoise(S.seed+n);\n var perc=H.biquad(hat*((step%4===2)?0.90:0.34),S.hat,5000+P.p_cutoff*1.5,1.0,1);\n var dub=H.dubDelay(bass*0.52+pulseF*0.45,S.dub,beatLen*(0.70+P.p_scan*0.35),0.36,1200+P.p_cutoff*0.5);\n var rum=H.rumble(kick*0.45+bass*0.28,S.rum,90+P.p_scan*45,0.45);\n var side=H.sidechain(beat,0.38);\n var mix=(kick*1.05+bass*0.58+pulseF*0.38+perc*0.32+dub*0.38+rum*0.32)*side;\n mix=H.softClip(H.wavefold(mix,0.50)*0.80);\n var m0=Math.max(0,Math.min(1,Math.abs(kick)));\n var m1=Math.max(0,Math.min(1,Math.abs(pulseF)+Math.abs(fm)*0.30));\n var m2=Math.max(0,Math.min(1,Math.abs(bass)));\n var m3=Math.max(0,Math.min(1,Math.abs(perc)+Math.abs(dub)*0.40));\n return [mix,mix*0.92,m0,m1,m2,m3];\n}",
+    "visual_shader": "vec4 lidar(vec2 p, float t){\n float scale=1.55+uP0*0.00115;\n vec2 flow=vec2(uAudioMath.x*2.1,uAudioMath.y*1.7);\n float contour=fbm(p*scale+flow,5);\n float lines=abs(fract(contour*(5.0+uP2*0.62)-uAudioMath.z*0.45)-0.5);\n float isol=smoothstep(0.105,0.0,lines);\n float ringR=0.10+0.50*fract(uAudioMath.y*0.50+uAudioMath.w*0.50);\n float ring=sdCircle(p,ringR);\n float ringLine=smoothstep(0.014,0.0,abs(ring));\n float ang=atan(p.y,p.x);\n float sweepAng=uAudioMath.x*6.2831+uHigh*2.0+t*0.030;\n float sweep=smoothstep(0.055+uP3*0.26,0.0,abs(mod(ang-sweepAng,6.2831)-3.1416));\n vec3 vo=voronoi(p*(8.0+uP0*0.004)+vec2(uAudioMath.x*2.2,uAudioMath.y*2.0));\n float dot=smoothstep(0.70,0.96,vo.z);\n float grid=smoothstep(0.88,1.0,sin(p.y*112.0)*0.5+0.5);\n vec3 emerald=vec3(0.05,0.60,0.34);\n vec3 col=vec3(0.010,0.020,0.016);\n col+=emerald*isol*(0.20+0.72*uSub+0.46*uLowMid);\n col+=emerald*ringLine*(0.16+0.62*uKickEnv+0.22*uAudioMath.x);\n col+=vec3(0.10,0.95,0.56)*sweep*(0.12+0.42*uHighMid+0.24*uOnset);\n col+=emerald*dot*(0.10+0.52*uHigh);\n col+=vec3(0.00,0.085,0.050)*grid*(0.16+0.32*uHighMid);\n col+=radialGlow(length(p),2.1,vec3(0.02,0.20,0.11)*(0.35+0.65*uSub));\n float vig=smoothstep(0.98,0.16,length(p));\n col*=vig;\n vec3 prev=prevSample(p/(uRes.x/uRes.y)+0.5).rgb;\n col=mix(col,prev*0.58+col*0.42,0.18);\n col+=vec3(paperGrain(p+0.5+t*0.006)-0.5)*0.022;\n return vec4(col,1.0);\n}\nvec4 shade(vec2 uv,float t){\n vec2 p=uv-0.5;\n p.x*=uRes.x/uRes.y;\n vec4 col=lidar(p,t);\n col.rgb+=vec3(0.02,0.12,0.07)*uAudioMath.y*0.16;\n col.rgb+=vec3(0.00,0.045,0.025)*uAudioMath.z*0.12;\n return col;\n}"
   }
 };
