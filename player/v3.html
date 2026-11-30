@@ -2019,11 +2019,14 @@ void main() {
       function seekFromPointer(ev) {
         const rect = timelineWrap.getBoundingClientRect();
         const frac = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width)));
-        const dur = (Number.isFinite(audioEl.duration) && audioEl.duration > 1)
-          ? audioEl.duration
-          : ((activeProfile && activeProfile.duration_sec) || 180);
+        const dur = (activeProfile && activeProfile.duration_sec)
+          || (activeProgram && activeProgram.meta && activeProgram.meta.duration_sec)
+          || (Number.isFinite(audioEl.duration) && audioEl.duration > 1 ? audioEl.duration : 180);
         const target = frac * dur;
-        if (audioEl.src) audioEl.currentTime = target;
+        if (audioEl.src) {
+          const maxAudio = (Number.isFinite(audioEl.duration) && audioEl.duration > 0) ? audioEl.duration : dur;
+          audioEl.currentTime = Math.max(0, Math.min(maxAudio, target));
+        }
         idlePhase = target;
         drawTimeline();
       }
@@ -2675,7 +2678,12 @@ void main() {
       });
       audioEl.addEventListener("ended", () => { playBtn.textContent = "PLAY"; });
 
-      function toggleCinema() { document.body.classList.toggle("cinema"); }
+      function toggleCinema() {
+        if (!activeProgram) return;
+        const entering = !document.body.classList.contains("cinema");
+        if (entering && !document.body.classList.contains("film-mode")) setMode("film");
+        document.body.classList.toggle("cinema", entering);
+      }
       cinemaBtn.addEventListener("click", toggleCinema);
       cinemaHint.addEventListener("click", toggleCinema);
 

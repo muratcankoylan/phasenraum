@@ -48,8 +48,12 @@ def main() -> None:
         if not prog_path.exists():
             print(f"Skipping {sid}: missing {prog_path}")
             continue
+        prof_path = profile_map.get(best["song_id"])
+        if prof_path is None or not prof_path.exists():
+            print(f"Skipping {sid}: missing profile for {best['song_id']}")
+            continue
         prog = V3VisualProgram.model_validate(json.loads(prog_path.read_text()))
-        prof = V3SongProfile.model_validate(json.loads(profile_map[best["song_id"]].read_text()))
+        prof = V3SongProfile.model_validate(json.loads(prof_path.read_text()))
 
         # Center the showcase clip around the highest-energy drop/climax chapter midpoint
         peak_ch = max(
