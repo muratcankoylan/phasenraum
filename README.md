@@ -8,6 +8,7 @@ Upload any full-length techno or electronic track (`MP3`, `WAV`, `FLAC`, `OGG`, 
 
 - **Primary Production Sampler URI**: `tinker://520c15b9-4295-594d-a4ea-34fcc4f2e328:train:0/sampler_weights/000020` (R1 Step 20)
 - **Peak Aesthetic Sampler URI**: `tinker://d394c45e-7889-5613-a047-f76ea8323611:train:0/sampler_weights/000010` (R2 Step 10)
+- **Technical Training Article**: [reports/v2_training_article.md](reports/v2_training_article.md)
 - **Full v2 Benchmark Analysis**: [reports/v2_benchmark_results.md](reports/v2_benchmark_results.md)
 - **Model Card & Inference API**: [reports/MODEL_CARD.md](reports/MODEL_CARD.md)
 
@@ -109,7 +110,7 @@ uv run modal deploy phasenraum/modal_apps/scorer_app.py
 uv run python -m phasenraum.v2.build_v2_dataset
 
 # Run 2-turn multi-objective RL (Trackio logged)
-uv run python -m phasenraum.v2.train_rl --num-steps 30 --group-size 6 --effort 0.7
+uv run python -m phasenraum.v2.train_rl --steps 30 --groups-per-batch 6 --group-size 6 --effort 0.7 --use-modal --use-judge
 
 # Evaluate any checkpoint on strict disjoint-artist holdouts
 uv run python -m phasenraum.v2.eval_v2 \
