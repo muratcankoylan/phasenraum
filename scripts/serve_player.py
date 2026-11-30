@@ -63,10 +63,11 @@ V2_REF_SHEET_PATH = (
     if (V2_DATA_ROOT / "macro_fluid_ref_sheet.png").exists()
     else V2_BUNDLED_REF_SHEET_PATH
 )
+_JOBS_DIR_ENV = (os.environ.get("PHASENRAUM_STUDIO_JOBS_DIR") or "").strip()
 STUDIO_JOBS_ROOT = Path(
-    os.environ.get("PHASENRAUM_STUDIO_JOBS_DIR", str(Path(tempfile.gettempdir()) / "phasenraum_v2_studio_jobs"))
+    _JOBS_DIR_ENV if _JOBS_DIR_ENV else str(Path(tempfile.gettempdir()) / "phasenraum_v2_studio_jobs")
 )
-MAX_RETAINED_JOBS = max(1, int(os.environ.get("PHASENRAUM_STUDIO_MAX_JOBS", "12")))
+MAX_RETAINED_JOBS = max(1, int((os.environ.get("PHASENRAUM_STUDIO_MAX_JOBS") or "12").strip() or "12"))
 
 DEFAULT_MODEL_NAME = "thinkingmachines/Inkling-2-Mini"
 # Best verified multi-objective holdout checkpoint (8-ep holdout: total=0.5801, micro_sync=0.5075,

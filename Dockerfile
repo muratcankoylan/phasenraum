@@ -46,6 +46,6 @@ USER appuser
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD python3 -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8080\")}/healthz', timeout=3)"
+    CMD ["/app/.venv/bin/python", "-c", "import os, urllib.request; p = (os.environ.get('PORT') or '8080').strip(); urllib.request.urlopen(f'http://127.0.0.1:{p}/healthz', timeout=3)"]
 
 CMD ["/app/.venv/bin/python", "-u", "scripts/serve_player.py"]
