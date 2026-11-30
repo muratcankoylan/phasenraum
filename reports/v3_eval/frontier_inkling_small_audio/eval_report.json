@@ -1,0 +1,3703 @@
+{
+  "label": "frontier_inkling_small_audio",
+  "mode": "policy",
+  "model": "thinkingmachines/Inkling-Small",
+  "checkpoint": null,
+  "effort": 0.5,
+  "max_turns": 2,
+  "native_audio": true,
+  "n_episodes": 36,
+  "summary": {
+    "overall": {
+      "n": 36,
+      "v3/pass_rate": {
+        "mean": 0.25,
+        "ci95": [
+          0.1111,
+          0.3889
+        ]
+      },
+      "v3/t1_pass_rate": {
+        "mean": 0.0556,
+        "ci95": [
+          0.0,
+          0.1389
+        ]
+      },
+      "v3/t2_repair": {
+        "mean": 0.2222,
+        "ci95": [
+          0.0833,
+          0.3611
+        ]
+      },
+      "v3/reward_raw": {
+        "mean": 0.0761,
+        "ci95": [
+          0.0344,
+          0.1219
+        ]
+      },
+      "v3/visual_craft": {
+        "mean": 0.058,
+        "ci95": [
+          0.0232,
+          0.0996
+        ]
+      },
+      "v3/style_spec": {
+        "mean": 0.0369,
+        "ci95": [
+          0.0031,
+          0.0766
+        ]
+      },
+      "v3/text_style": {
+        "mean": 0.0546,
+        "ci95": [
+          0.0,
+          0.1212
+        ]
+      },
+      "v3/chiaroscuro": {
+        "mean": 0.1199,
+        "ci95": [
+          0.0462,
+          0.209
+        ]
+      },
+      "v3/palette_arc": {
+        "mean": 0.1494,
+        "ci95": [
+          0.0637,
+          0.2434
+        ]
+      },
+      "v3/micro_sync": {
+        "mean": 0.2027,
+        "ci95": [
+          0.12,
+          0.2934
+        ]
+      },
+      "v3/macro_arc": {
+        "mean": 0.3228,
+        "ci95": [
+          0.2066,
+          0.4409
+        ]
+      },
+      "v3/continuity": {
+        "mean": 0.3888,
+        "ci95": [
+          0.2545,
+          0.5244
+        ]
+      },
+      "v3/param_edit": {
+        "mean": 0.2628,
+        "ci95": [
+          0.1541,
+          0.3771
+        ]
+      },
+      "v3/sync_gate": {
+        "mean": 0.945,
+        "ci95": [
+          0.8988,
+          0.9855
+        ]
+      },
+      "v3/craft_gate": {
+        "mean": 0.9273,
+        "ci95": [
+          0.8758,
+          0.9723
+        ]
+      },
+      "v3/judge_win": {
+        "mean": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "v3/judge_score": {
+        "mean": 0.0163,
+        "ci95": [
+          0.0052,
+          0.03
+        ]
+      },
+      "blind_win_rate_overall": {
+        "mean": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "blind_win_rate_when_judged": {
+        "mean": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n_judged": 6
+      }
+    },
+    "seen_styles_unseen_songs": {
+      "n": 24,
+      "v3/pass_rate": {
+        "mean": 0.125,
+        "ci95": [
+          0.0,
+          0.2917
+        ]
+      },
+      "v3/t1_pass_rate": {
+        "mean": 0.0833,
+        "ci95": [
+          0.0,
+          0.2083
+        ]
+      },
+      "v3/t2_repair": {
+        "mean": 0.0833,
+        "ci95": [
+          0.0,
+          0.2083
+        ]
+      },
+      "v3/reward_raw": {
+        "mean": 0.0342,
+        "ci95": [
+          0.0,
+          0.0756
+        ]
+      },
+      "v3/visual_craft": {
+        "mean": 0.0355,
+        "ci95": [
+          0.0,
+          0.0836
+        ]
+      },
+      "v3/style_spec": {
+        "mean": 0.0366,
+        "ci95": [
+          0.0,
+          0.0917
+        ]
+      },
+      "v3/text_style": {
+        "mean": 0.0434,
+        "ci95": [
+          0.0,
+          0.109
+        ]
+      },
+      "v3/chiaroscuro": {
+        "mean": 0.0574,
+        "ci95": [
+          0.0,
+          0.1273
+        ]
+      },
+      "v3/palette_arc": {
+        "mean": 0.0804,
+        "ci95": [
+          0.0,
+          0.1831
+        ]
+      },
+      "v3/micro_sync": {
+        "mean": 0.2027,
+        "ci95": [
+          0.1071,
+          0.3132
+        ]
+      },
+      "v3/macro_arc": {
+        "mean": 0.2801,
+        "ci95": [
+          0.1584,
+          0.4081
+        ]
+      },
+      "v3/continuity": {
+        "mean": 0.3428,
+        "ci95": [
+          0.2019,
+          0.4822
+        ]
+      },
+      "v3/param_edit": {
+        "mean": 0.2203,
+        "ci95": [
+          0.1094,
+          0.3409
+        ]
+      },
+      "v3/sync_gate": {
+        "mean": 0.9609,
+        "ci95": [
+          0.9088,
+          1.0
+        ]
+      },
+      "v3/craft_gate": {
+        "mean": 0.9723,
+        "ci95": [
+          0.9261,
+          1.0
+        ]
+      },
+      "v3/judge_win": {
+        "mean": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "v3/judge_score": {
+        "mean": 0.0054,
+        "ci95": [
+          0.0,
+          0.0162
+        ]
+      },
+      "blind_win_rate_overall": {
+        "mean": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "blind_win_rate_when_judged": {
+        "mean": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n_judged": 1
+      }
+    },
+    "zero_shot_holdout_styles_unseen_songs": {
+      "n": 12,
+      "v3/pass_rate": {
+        "mean": 0.5,
+        "ci95": [
+          0.1667,
+          0.75
+        ]
+      },
+      "v3/t1_pass_rate": {
+        "mean": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "v3/t2_repair": {
+        "mean": 0.5,
+        "ci95": [
+          0.1667,
+          0.75
+        ]
+      },
+      "v3/reward_raw": {
+        "mean": 0.16,
+        "ci95": [
+          0.0625,
+          0.2506
+        ]
+      },
+      "v3/visual_craft": {
+        "mean": 0.103,
+        "ci95": [
+          0.0328,
+          0.1753
+        ]
+      },
+      "v3/style_spec": {
+        "mean": 0.0375,
+        "ci95": [
+          0.0,
+          0.0935
+        ]
+      },
+      "v3/text_style": {
+        "mean": 0.0769,
+        "ci95": [
+          0.0,
+          0.2308
+        ]
+      },
+      "v3/chiaroscuro": {
+        "mean": 0.2449,
+        "ci95": [
+          0.0624,
+          0.4573
+        ]
+      },
+      "v3/palette_arc": {
+        "mean": 0.2874,
+        "ci95": [
+          0.1039,
+          0.4617
+        ]
+      },
+      "v3/micro_sync": {
+        "mean": 0.2027,
+        "ci95": [
+          0.0609,
+          0.3572
+        ]
+      },
+      "v3/macro_arc": {
+        "mean": 0.4082,
+        "ci95": [
+          0.1575,
+          0.6533
+        ]
+      },
+      "v3/continuity": {
+        "mean": 0.4807,
+        "ci95": [
+          0.1667,
+          0.75
+        ]
+      },
+      "v3/param_edit": {
+        "mean": 0.348,
+        "ci95": [
+          0.1173,
+          0.5801
+        ]
+      },
+      "v3/sync_gate": {
+        "mean": 0.9134,
+        "ci95": [
+          0.7993,
+          1.0
+        ]
+      },
+      "v3/craft_gate": {
+        "mean": 0.8373,
+        "ci95": [
+          0.7224,
+          0.9415
+        ]
+      },
+      "v3/judge_win": {
+        "mean": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "v3/judge_score": {
+        "mean": 0.0382,
+        "ci95": [
+          0.0096,
+          0.0691
+        ]
+      },
+      "blind_win_rate_overall": {
+        "mean": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "blind_win_rate_when_judged": {
+        "mean": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n_judged": 5
+      }
+    },
+    "by_style": {
+      "macro_fluid_mineral": {
+        "n": 6,
+        "v3/pass_rate": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/t1_pass_rate": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/t2_repair": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/reward_raw": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/visual_craft": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/style_spec": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/text_style": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/chiaroscuro": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/palette_arc": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/micro_sync": {
+          "mean": 0.382,
+          "ci95": [
+            0.1171,
+            0.6566
+          ]
+        },
+        "v3/macro_arc": {
+          "mean": 0.3913,
+          "ci95": [
+            0.1471,
+            0.6356
+          ]
+        },
+        "v3/continuity": {
+          "mean": 0.4297,
+          "ci95": [
+            0.1983,
+            0.6604
+          ]
+        },
+        "v3/param_edit": {
+          "mean": 0.1331,
+          "ci95": [
+            0.0417,
+            0.2327
+          ]
+        },
+        "v3/sync_gate": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "v3/craft_gate": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "v3/judge_win": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/judge_score": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "blind_win_rate_overall": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "brutalist_raymarch_arch": {
+        "n": 6,
+        "v3/pass_rate": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/t1_pass_rate": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/t2_repair": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/reward_raw": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/visual_craft": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/style_spec": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/text_style": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/chiaroscuro": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/palette_arc": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/micro_sync": {
+          "mean": 0.124,
+          "ci95": [
+            0.0,
+            0.2527
+          ]
+        },
+        "v3/macro_arc": {
+          "mean": 0.2065,
+          "ci95": [
+            0.0,
+            0.4373
+          ]
+        },
+        "v3/continuity": {
+          "mean": 0.243,
+          "ci95": [
+            0.0,
+            0.4947
+          ]
+        },
+        "v3/param_edit": {
+          "mean": 0.1659,
+          "ci95": [
+            0.0,
+            0.3333
+          ]
+        },
+        "v3/sync_gate": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "v3/craft_gate": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "v3/judge_win": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/judge_score": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "blind_win_rate_overall": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "volumetric_laser_haze": {
+        "n": 6,
+        "v3/pass_rate": {
+          "mean": 0.3333,
+          "ci95": [
+            0.0,
+            0.6667
+          ]
+        },
+        "v3/t1_pass_rate": {
+          "mean": 0.3333,
+          "ci95": [
+            0.0,
+            0.6667
+          ]
+        },
+        "v3/t2_repair": {
+          "mean": 0.1667,
+          "ci95": [
+            0.0,
+            0.5
+          ]
+        },
+        "v3/reward_raw": {
+          "mean": 0.1076,
+          "ci95": [
+            0.0,
+            0.217
+          ]
+        },
+        "v3/visual_craft": {
+          "mean": 0.1292,
+          "ci95": [
+            0.0,
+            0.2607
+          ]
+        },
+        "v3/style_spec": {
+          "mean": 0.1465,
+          "ci95": [
+            0.0,
+            0.2944
+          ]
+        },
+        "v3/text_style": {
+          "mean": 0.1738,
+          "ci95": [
+            0.0,
+            0.3509
+          ]
+        },
+        "v3/chiaroscuro": {
+          "mean": 0.1905,
+          "ci95": [
+            0.0,
+            0.3929
+          ]
+        },
+        "v3/palette_arc": {
+          "mean": 0.2322,
+          "ci95": [
+            0.0,
+            0.5487
+          ]
+        },
+        "v3/micro_sync": {
+          "mean": 0.0936,
+          "ci95": [
+            0.0088,
+            0.1981
+          ]
+        },
+        "v3/macro_arc": {
+          "mean": 0.2334,
+          "ci95": [
+            0.0,
+            0.4722
+          ]
+        },
+        "v3/continuity": {
+          "mean": 0.4026,
+          "ci95": [
+            0.1173,
+            0.7359
+          ]
+        },
+        "v3/param_edit": {
+          "mean": 0.298,
+          "ci95": [
+            0.0327,
+            0.6168
+          ]
+        },
+        "v3/sync_gate": {
+          "mean": 0.913,
+          "ci95": [
+            0.7893,
+            1.0
+          ]
+        },
+        "v3/craft_gate": {
+          "mean": 0.9722,
+          "ci95": [
+            0.9413,
+            1.0
+          ]
+        },
+        "v3/judge_win": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/judge_score": {
+          "mean": 0.0216,
+          "ci95": [
+            0.0,
+            0.0647
+          ]
+        },
+        "blind_win_rate_overall": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "blind_win_rate_when_judged": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n_judged": 1
+        }
+      },
+      "reaction_diffusion_bio": {
+        "n": 6,
+        "v3/pass_rate": {
+          "mean": 0.1667,
+          "ci95": [
+            0.0,
+            0.5
+          ]
+        },
+        "v3/t1_pass_rate": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/t2_repair": {
+          "mean": 0.1667,
+          "ci95": [
+            0.0,
+            0.5
+          ]
+        },
+        "v3/reward_raw": {
+          "mean": 0.029,
+          "ci95": [
+            0.0,
+            0.0871
+          ]
+        },
+        "v3/visual_craft": {
+          "mean": 0.0126,
+          "ci95": [
+            0.0,
+            0.0379
+          ]
+        },
+        "v3/style_spec": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/text_style": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/chiaroscuro": {
+          "mean": 0.0391,
+          "ci95": [
+            0.0,
+            0.1174
+          ]
+        },
+        "v3/palette_arc": {
+          "mean": 0.0893,
+          "ci95": [
+            0.0,
+            0.2681
+          ]
+        },
+        "v3/micro_sync": {
+          "mean": 0.2113,
+          "ci95": [
+            0.0229,
+            0.4021
+          ]
+        },
+        "v3/macro_arc": {
+          "mean": 0.289,
+          "ci95": [
+            0.0494,
+            0.5594
+          ]
+        },
+        "v3/continuity": {
+          "mean": 0.2961,
+          "ci95": [
+            0.0809,
+            0.5262
+          ]
+        },
+        "v3/param_edit": {
+          "mean": 0.2839,
+          "ci95": [
+            0.0417,
+            0.5679
+          ]
+        },
+        "v3/sync_gate": {
+          "mean": 0.9305,
+          "ci95": [
+            0.7915,
+            1.0
+          ]
+        },
+        "v3/craft_gate": {
+          "mean": 0.9169,
+          "ci95": [
+            0.7506,
+            1.0
+          ]
+        },
+        "v3/judge_win": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/judge_score": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "blind_win_rate_overall": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "lidar_topography_grid": {
+        "n": 6,
+        "v3/pass_rate": {
+          "mean": 0.6667,
+          "ci95": [
+            0.3333,
+            1.0
+          ]
+        },
+        "v3/t1_pass_rate": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/t2_repair": {
+          "mean": 0.6667,
+          "ci95": [
+            0.3333,
+            1.0
+          ]
+        },
+        "v3/reward_raw": {
+          "mean": 0.2083,
+          "ci95": [
+            0.0674,
+            0.3308
+          ]
+        },
+        "v3/visual_craft": {
+          "mean": 0.111,
+          "ci95": [
+            0.0345,
+            0.1872
+          ]
+        },
+        "v3/style_spec": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/text_style": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/chiaroscuro": {
+          "mean": 0.3984,
+          "ci95": [
+            0.0715,
+            0.7254
+          ]
+        },
+        "v3/palette_arc": {
+          "mean": 0.3373,
+          "ci95": [
+            0.1052,
+            0.578
+          ]
+        },
+        "v3/micro_sync": {
+          "mean": 0.2546,
+          "ci95": [
+            0.0465,
+            0.5128
+          ]
+        },
+        "v3/macro_arc": {
+          "mean": 0.5583,
+          "ci95": [
+            0.1853,
+            0.8881
+          ]
+        },
+        "v3/continuity": {
+          "mean": 0.628,
+          "ci95": [
+            0.256,
+            0.9613
+          ]
+        },
+        "v3/param_edit": {
+          "mean": 0.4875,
+          "ci95": [
+            0.1667,
+            0.7824
+          ]
+        },
+        "v3/sync_gate": {
+          "mean": 0.862,
+          "ci95": [
+            0.6762,
+            1.0
+          ]
+        },
+        "v3/craft_gate": {
+          "mean": 0.748,
+          "ci95": [
+            0.5943,
+            0.9127
+          ]
+        },
+        "v3/judge_win": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/judge_score": {
+          "mean": 0.0534,
+          "ci95": [
+            0.0152,
+            0.0966
+          ]
+        },
+        "blind_win_rate_overall": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "blind_win_rate_when_judged": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n_judged": 3
+        }
+      },
+      "analog_oscilloscope_crt": {
+        "n": 6,
+        "v3/pass_rate": {
+          "mean": 0.3333,
+          "ci95": [
+            0.0,
+            0.6667
+          ]
+        },
+        "v3/t1_pass_rate": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/t2_repair": {
+          "mean": 0.3333,
+          "ci95": [
+            0.0,
+            0.6667
+          ]
+        },
+        "v3/reward_raw": {
+          "mean": 0.1116,
+          "ci95": [
+            0.0,
+            0.2547
+          ]
+        },
+        "v3/visual_craft": {
+          "mean": 0.0949,
+          "ci95": [
+            0.0,
+            0.2321
+          ]
+        },
+        "v3/style_spec": {
+          "mean": 0.075,
+          "ci95": [
+            0.0,
+            0.1871
+          ]
+        },
+        "v3/text_style": {
+          "mean": 0.1538,
+          "ci95": [
+            0.0,
+            0.4615
+          ]
+        },
+        "v3/chiaroscuro": {
+          "mean": 0.0914,
+          "ci95": [
+            0.0,
+            0.225
+          ]
+        },
+        "v3/palette_arc": {
+          "mean": 0.2376,
+          "ci95": [
+            0.0,
+            0.5407
+          ]
+        },
+        "v3/micro_sync": {
+          "mean": 0.1507,
+          "ci95": [
+            0.0,
+            0.3551
+          ]
+        },
+        "v3/macro_arc": {
+          "mean": 0.258,
+          "ci95": [
+            0.0,
+            0.5893
+          ]
+        },
+        "v3/continuity": {
+          "mean": 0.3333,
+          "ci95": [
+            0.0,
+            0.6667
+          ]
+        },
+        "v3/param_edit": {
+          "mean": 0.2085,
+          "ci95": [
+            0.0,
+            0.5419
+          ]
+        },
+        "v3/sync_gate": {
+          "mean": 0.9647,
+          "ci95": [
+            0.8942,
+            1.0
+          ]
+        },
+        "v3/craft_gate": {
+          "mean": 0.9266,
+          "ci95": [
+            0.7968,
+            1.0
+          ]
+        },
+        "v3/judge_win": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/judge_score": {
+          "mean": 0.023,
+          "ci95": [
+            0.0,
+            0.0642
+          ]
+        },
+        "blind_win_rate_overall": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "blind_win_rate_when_judged": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n_judged": 2
+        }
+      }
+    },
+    "by_genre": {
+      "ambient": {
+        "n": 5,
+        "v3/pass_rate": {
+          "mean": 0.2,
+          "ci95": [
+            0.0,
+            0.6
+          ]
+        },
+        "v3/t1_pass_rate": {
+          "mean": 0.2,
+          "ci95": [
+            0.0,
+            0.6
+          ]
+        },
+        "v3/t2_repair": {
+          "mean": 0.2,
+          "ci95": [
+            0.0,
+            0.6
+          ]
+        },
+        "v3/reward_raw": {
+          "mean": 0.059,
+          "ci95": [
+            0.0,
+            0.1771
+          ]
+        },
+        "v3/visual_craft": {
+          "mean": 0.0279,
+          "ci95": [
+            0.0,
+            0.0837
+          ]
+        },
+        "v3/style_spec": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/text_style": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/chiaroscuro": {
+          "mean": 0.0515,
+          "ci95": [
+            0.0,
+            0.1546
+          ]
+        },
+        "v3/palette_arc": {
+          "mean": 0.1504,
+          "ci95": [
+            0.0,
+            0.4512
+          ]
+        },
+        "v3/micro_sync": {
+          "mean": 0.1355,
+          "ci95": [
+            0.0,
+            0.3124
+          ]
+        },
+        "v3/macro_arc": {
+          "mean": 0.3461,
+          "ci95": [
+            0.0,
+            0.6922
+          ]
+        },
+        "v3/continuity": {
+          "mean": 0.3526,
+          "ci95": [
+            0.0,
+            0.7052
+          ]
+        },
+        "v3/param_edit": {
+          "mean": 0.1785,
+          "ci95": [
+            0.0,
+            0.3855
+          ]
+        },
+        "v3/sync_gate": {
+          "mean": 0.9426,
+          "ci95": [
+            0.8279,
+            1.0
+          ]
+        },
+        "v3/craft_gate": {
+          "mean": 0.9172,
+          "ci95": [
+            0.7516,
+            1.0
+          ]
+        },
+        "v3/judge_win": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/judge_score": {
+          "mean": 0.0182,
+          "ci95": [
+            0.0,
+            0.0547
+          ]
+        },
+        "blind_win_rate_overall": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "blind_win_rate_when_judged": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n_judged": 1
+        }
+      },
+      "dnb": {
+        "n": 4,
+        "v3/pass_rate": {
+          "mean": 0.25,
+          "ci95": [
+            0.0,
+            0.75
+          ]
+        },
+        "v3/t1_pass_rate": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/t2_repair": {
+          "mean": 0.25,
+          "ci95": [
+            0.0,
+            0.75
+          ]
+        },
+        "v3/reward_raw": {
+          "mean": 0.0716,
+          "ci95": [
+            0.0,
+            0.2147
+          ]
+        },
+        "v3/visual_craft": {
+          "mean": 0.0395,
+          "ci95": [
+            0.0,
+            0.1185
+          ]
+        },
+        "v3/style_spec": {
+          "mean": 0.0283,
+          "ci95": [
+            0.0,
+            0.085
+          ]
+        },
+        "v3/text_style": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/chiaroscuro": {
+          "mean": 0.037,
+          "ci95": [
+            0.0,
+            0.1111
+          ]
+        },
+        "v3/palette_arc": {
+          "mean": 0.2047,
+          "ci95": [
+            0.0,
+            0.6142
+          ]
+        },
+        "v3/micro_sync": {
+          "mean": 0.1533,
+          "ci95": [
+            0.0,
+            0.4598
+          ]
+        },
+        "v3/macro_arc": {
+          "mean": 0.1656,
+          "ci95": [
+            0.0,
+            0.4969
+          ]
+        },
+        "v3/continuity": {
+          "mean": 0.25,
+          "ci95": [
+            0.0,
+            0.75
+          ]
+        },
+        "v3/param_edit": {
+          "mean": 0.0628,
+          "ci95": [
+            0.0,
+            0.1884
+          ]
+        },
+        "v3/sync_gate": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "v3/craft_gate": {
+          "mean": 0.9027,
+          "ci95": [
+            0.708,
+            1.0
+          ]
+        },
+        "v3/judge_win": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/judge_score": {
+          "mean": 0.0037,
+          "ci95": [
+            0.0,
+            0.011
+          ]
+        },
+        "blind_win_rate_overall": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "blind_win_rate_when_judged": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n_judged": 1
+        }
+      },
+      "hiphop": {
+        "n": 6,
+        "v3/pass_rate": {
+          "mean": 0.3333,
+          "ci95": [
+            0.0,
+            0.6667
+          ]
+        },
+        "v3/t1_pass_rate": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/t2_repair": {
+          "mean": 0.3333,
+          "ci95": [
+            0.0,
+            0.6667
+          ]
+        },
+        "v3/reward_raw": {
+          "mean": 0.1283,
+          "ci95": [
+            0.0,
+            0.257
+          ]
+        },
+        "v3/visual_craft": {
+          "mean": 0.1109,
+          "ci95": [
+            0.0,
+            0.2481
+          ]
+        },
+        "v3/style_spec": {
+          "mean": 0.0561,
+          "ci95": [
+            0.0,
+            0.1682
+          ]
+        },
+        "v3/text_style": {
+          "mean": 0.1538,
+          "ci95": [
+            0.0,
+            0.4615
+          ]
+        },
+        "v3/chiaroscuro": {
+          "mean": 0.2334,
+          "ci95": [
+            0.0,
+            0.5668
+          ]
+        },
+        "v3/palette_arc": {
+          "mean": 0.1679,
+          "ci95": [
+            0.0,
+            0.37
+          ]
+        },
+        "v3/micro_sync": {
+          "mean": 0.3833,
+          "ci95": [
+            0.1924,
+            0.5858
+          ]
+        },
+        "v3/macro_arc": {
+          "mean": 0.5482,
+          "ci95": [
+            0.2913,
+            0.7606
+          ]
+        },
+        "v3/continuity": {
+          "mean": 0.6438,
+          "ci95": [
+            0.3577,
+            0.9053
+          ]
+        },
+        "v3/param_edit": {
+          "mean": 0.4583,
+          "ci95": [
+            0.125,
+            0.7917
+          ]
+        },
+        "v3/sync_gate": {
+          "mean": 0.9647,
+          "ci95": [
+            0.8942,
+            1.0
+          ]
+        },
+        "v3/craft_gate": {
+          "mean": 0.9478,
+          "ci95": [
+            0.8605,
+            1.0
+          ]
+        },
+        "v3/judge_win": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/judge_score": {
+          "mean": 0.0421,
+          "ci95": [
+            0.0,
+            0.0853
+          ]
+        },
+        "blind_win_rate_overall": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "blind_win_rate_when_judged": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n_judged": 2
+        }
+      },
+      "idm": {
+        "n": 5,
+        "v3/pass_rate": {
+          "mean": 0.2,
+          "ci95": [
+            0.0,
+            0.6
+          ]
+        },
+        "v3/t1_pass_rate": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/t2_repair": {
+          "mean": 0.2,
+          "ci95": [
+            0.0,
+            0.6
+          ]
+        },
+        "v3/reward_raw": {
+          "mean": 0.0404,
+          "ci95": [
+            0.0,
+            0.1213
+          ]
+        },
+        "v3/visual_craft": {
+          "mean": 0.0138,
+          "ci95": [
+            0.0,
+            0.0414
+          ]
+        },
+        "v3/style_spec": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/text_style": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/chiaroscuro": {
+          "mean": 0.0343,
+          "ci95": [
+            0.0,
+            0.1028
+          ]
+        },
+        "v3/palette_arc": {
+          "mean": 0.046,
+          "ci95": [
+            0.0,
+            0.1379
+          ]
+        },
+        "v3/micro_sync": {
+          "mean": 0.1997,
+          "ci95": [
+            0.0,
+            0.5813
+          ]
+        },
+        "v3/macro_arc": {
+          "mean": 0.3099,
+          "ci95": [
+            0.0,
+            0.6578
+          ]
+        },
+        "v3/continuity": {
+          "mean": 0.2774,
+          "ci95": [
+            0.0,
+            0.5845
+          ]
+        },
+        "v3/param_edit": {
+          "mean": 0.1316,
+          "ci95": [
+            0.0,
+            0.2949
+          ]
+        },
+        "v3/sync_gate": {
+          "mean": 0.8918,
+          "ci95": [
+            0.6753,
+            1.0
+          ]
+        },
+        "v3/craft_gate": {
+          "mean": 0.8984,
+          "ci95": [
+            0.6952,
+            1.0
+          ]
+        },
+        "v3/judge_win": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/judge_score": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "blind_win_rate_overall": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "jazz": {
+        "n": 6,
+        "v3/pass_rate": {
+          "mean": 0.1667,
+          "ci95": [
+            0.0,
+            0.5
+          ]
+        },
+        "v3/t1_pass_rate": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/t2_repair": {
+          "mean": 0.1667,
+          "ci95": [
+            0.0,
+            0.5
+          ]
+        },
+        "v3/reward_raw": {
+          "mean": 0.0611,
+          "ci95": [
+            0.0,
+            0.1832
+          ]
+        },
+        "v3/visual_craft": {
+          "mean": 0.034,
+          "ci95": [
+            0.0,
+            0.1019
+          ]
+        },
+        "v3/style_spec": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/text_style": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/chiaroscuro": {
+          "mean": 0.1603,
+          "ci95": [
+            0.0,
+            0.4808
+          ]
+        },
+        "v3/palette_arc": {
+          "mean": 0.1068,
+          "ci95": [
+            0.0,
+            0.3204
+          ]
+        },
+        "v3/micro_sync": {
+          "mean": 0.0841,
+          "ci95": [
+            0.0,
+            0.2346
+          ]
+        },
+        "v3/macro_arc": {
+          "mean": 0.1632,
+          "ci95": [
+            0.0,
+            0.4897
+          ]
+        },
+        "v3/continuity": {
+          "mean": 0.2853,
+          "ci95": [
+            0.0,
+            0.6186
+          ]
+        },
+        "v3/param_edit": {
+          "mean": 0.3051,
+          "ci95": [
+            0.0,
+            0.6239
+          ]
+        },
+        "v3/sync_gate": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "v3/craft_gate": {
+          "mean": 0.9453,
+          "ci95": [
+            0.8359,
+            1.0
+          ]
+        },
+        "v3/judge_win": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/judge_score": {
+          "mean": 0.0167,
+          "ci95": [
+            0.0,
+            0.05
+          ]
+        },
+        "blind_win_rate_overall": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "blind_win_rate_when_judged": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n_judged": 1
+        }
+      },
+      "orchestral": {
+        "n": 5,
+        "v3/pass_rate": {
+          "mean": 0.2,
+          "ci95": [
+            0.0,
+            0.6
+          ]
+        },
+        "v3/t1_pass_rate": {
+          "mean": 0.2,
+          "ci95": [
+            0.0,
+            0.6
+          ]
+        },
+        "v3/t2_repair": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/reward_raw": {
+          "mean": 0.0656,
+          "ci95": [
+            0.0,
+            0.1969
+          ]
+        },
+        "v3/visual_craft": {
+          "mean": 0.0789,
+          "ci95": [
+            0.0,
+            0.2367
+          ]
+        },
+        "v3/style_spec": {
+          "mean": 0.0887,
+          "ci95": [
+            0.0,
+            0.2662
+          ]
+        },
+        "v3/text_style": {
+          "mean": 0.1063,
+          "ci95": [
+            0.0,
+            0.3189
+          ]
+        },
+        "v3/chiaroscuro": {
+          "mean": 0.1071,
+          "ci95": [
+            0.0,
+            0.3212
+          ]
+        },
+        "v3/palette_arc": {
+          "mean": 0.1899,
+          "ci95": [
+            0.0,
+            0.5697
+          ]
+        },
+        "v3/micro_sync": {
+          "mean": 0.2729,
+          "ci95": [
+            0.0343,
+            0.5115
+          ]
+        },
+        "v3/macro_arc": {
+          "mean": 0.2986,
+          "ci95": [
+            0.0593,
+            0.5379
+          ]
+        },
+        "v3/continuity": {
+          "mean": 0.4501,
+          "ci95": [
+            0.0971,
+            0.8032
+          ]
+        },
+        "v3/param_edit": {
+          "mean": 0.345,
+          "ci95": [
+            0.0598,
+            0.6302
+          ]
+        },
+        "v3/sync_gate": {
+          "mean": 0.9258,
+          "ci95": [
+            0.7773,
+            1.0
+          ]
+        },
+        "v3/craft_gate": {
+          "mean": 0.9852,
+          "ci95": [
+            0.9556,
+            1.0
+          ]
+        },
+        "v3/judge_win": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/judge_score": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "blind_win_rate_overall": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "techno": {
+        "n": 5,
+        "v3/pass_rate": {
+          "mean": 0.4,
+          "ci95": [
+            0.0,
+            0.8
+          ]
+        },
+        "v3/t1_pass_rate": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/t2_repair": {
+          "mean": 0.4,
+          "ci95": [
+            0.0,
+            0.8
+          ]
+        },
+        "v3/reward_raw": {
+          "mean": 0.0984,
+          "ci95": [
+            0.0,
+            0.2254
+          ]
+        },
+        "v3/visual_craft": {
+          "mean": 0.0913,
+          "ci95": [
+            0.0,
+            0.2435
+          ]
+        },
+        "v3/style_spec": {
+          "mean": 0.087,
+          "ci95": [
+            0.0,
+            0.2611
+          ]
+        },
+        "v3/text_style": {
+          "mean": 0.1022,
+          "ci95": [
+            0.0,
+            0.3067
+          ]
+        },
+        "v3/chiaroscuro": {
+          "mean": 0.1684,
+          "ci95": [
+            0.0,
+            0.4113
+          ]
+        },
+        "v3/palette_arc": {
+          "mean": 0.196,
+          "ci95": [
+            0.0,
+            0.4104
+          ]
+        },
+        "v3/micro_sync": {
+          "mean": 0.1678,
+          "ci95": [
+            0.0275,
+            0.3082
+          ]
+        },
+        "v3/macro_arc": {
+          "mean": 0.383,
+          "ci95": [
+            0.1231,
+            0.6493
+          ]
+        },
+        "v3/continuity": {
+          "mean": 0.4041,
+          "ci95": [
+            0.1149,
+            0.6933
+          ]
+        },
+        "v3/param_edit": {
+          "mean": 0.271,
+          "ci95": [
+            0.0392,
+            0.5027
+          ]
+        },
+        "v3/sync_gate": {
+          "mean": 0.8865,
+          "ci95": [
+            0.7197,
+            1.0
+          ]
+        },
+        "v3/craft_gate": {
+          "mean": 0.8817,
+          "ci95": [
+            0.6821,
+            1.0
+          ]
+        },
+        "v3/judge_win": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "v3/judge_score": {
+          "mean": 0.0259,
+          "ci95": [
+            0.0,
+            0.0776
+          ]
+        },
+        "blind_win_rate_overall": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "blind_win_rate_when_judged": {
+          "mean": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n_judged": 1
+        }
+      }
+    }
+  },
+  "episodes": [
+    {
+      "key": "idm_gt373theroguesources_hon_4ac406__macro_fluid_mineral",
+      "song_id": "idm_gt373theroguesources_hon_4ac406",
+      "song_title": "1. Draft",
+      "genre": "idm",
+      "style_id": "macro_fluid_mineral",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "Visual output nearly blank/flat (spatial_var=0.00098)",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.9542,
+        "v3/macro_arc": 0.6799,
+        "v3/continuity": 0.619,
+        "v3/param_edit": 0.25,
+        "v3/buf_a_act": 0.0228,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/idm_gt373theroguesources_hon_4ac406__macro_fluid_mineral/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/idm_gt373theroguesources_hon_4ac406__macro_fluid_mineral/motion_strip.png"
+    },
+    {
+      "key": "techno_mnf027_dsum_intimate_3ad91a__macro_fluid_mineral",
+      "song_id": "techno_mnf027_dsum_intimate_3ad91a",
+      "song_title": "Lure",
+      "genre": "techno",
+      "style_id": "macro_fluid_mineral",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "AST gate failed",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "ambient_generative_i_07ec57__macro_fluid_mineral",
+      "song_id": "ambient_generative_i_07ec57",
+      "song_title": "Rabbits (Methuselah)",
+      "genre": "ambient",
+      "style_id": "macro_fluid_mineral",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "Visual output nearly blank/flat (spatial_var=0.00168)",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.4424,
+        "v3/macro_arc": 0.7856,
+        "v3/continuity": 0.7631,
+        "v3/param_edit": 0.25,
+        "v3/buf_a_act": 0.085,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/ambient_generative_i_07ec57__macro_fluid_mineral/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/ambient_generative_i_07ec57__macro_fluid_mineral/motion_strip.png"
+    },
+    {
+      "key": "hiphop_tou269_913c6a__macro_fluid_mineral",
+      "song_id": "hiphop_tou269_913c6a",
+      "song_title": "Big Fat Star (original mix)",
+      "genre": "hiphop",
+      "style_id": "macro_fluid_mineral",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "Visual output nearly blank/flat (spatial_var=0.00001); Chapters do not visually evolve across the song (inter_chapter_l1=0.0071)",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.2604,
+        "v3/macro_arc": 0.3698,
+        "v3/continuity": 0.4304,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0179,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/hiphop_tou269_913c6a__macro_fluid_mineral/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/hiphop_tou269_913c6a__macro_fluid_mineral/motion_strip.png"
+    },
+    {
+      "key": "jazz_weirdandfunny_ef28bd__macro_fluid_mineral",
+      "song_id": "jazz_weirdandfunny_ef28bd",
+      "song_title": "weirdandfunny",
+      "genre": "jazz",
+      "style_id": "macro_fluid_mineral",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "GLSL compile error: GLSL Compiler failed\n\nfragment_shader\n===============\n0(283) : error C7011: implicit cast from \"vec4\" to \"vec2\"\n\n",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "orchestral_bof028_f99580__macro_fluid_mineral",
+      "song_id": "orchestral_bof028_f99580",
+      "song_title": "Nina Tarasova: Kalinka (1930s)",
+      "genre": "orchestral",
+      "style_id": "macro_fluid_mineral",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "Visual output nearly blank/flat (spatial_var=0.00174)",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.6348,
+        "v3/macro_arc": 0.5126,
+        "v3/continuity": 0.7654,
+        "v3/param_edit": 0.2988,
+        "v3/buf_a_act": 0.0744,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/orchestral_bof028_f99580__macro_fluid_mineral/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/orchestral_bof028_f99580__macro_fluid_mineral/motion_strip.png"
+    },
+    {
+      "key": "ambient_jade_furnace_i_385356__brutalist_raymarch_arch",
+      "song_id": "ambient_jade_furnace_i_385356",
+      "song_title": "Ashi",
+      "genre": "ambient",
+      "style_id": "brutalist_raymarch_arch",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "AST gate failed",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "techno_tek03_ab8ede__brutalist_raymarch_arch",
+      "song_id": "techno_tek03_ab8ede",
+      "song_title": "Isla de Muerte",
+      "genre": "techno",
+      "style_id": "brutalist_raymarch_arch",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "Visual output nearly blank/flat (spatial_var=0.00112)",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.3648,
+        "v3/macro_arc": 0.5831,
+        "v3/continuity": 0.7421,
+        "v3/param_edit": 0.4956,
+        "v3/buf_a_act": 0.1737,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/techno_tek03_ab8ede__brutalist_raymarch_arch/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/techno_tek03_ab8ede__brutalist_raymarch_arch/motion_strip.png"
+    },
+    {
+      "key": "dnb_gt439fantast_singularity_9dc741__brutalist_raymarch_arch",
+      "song_id": "dnb_gt439fantast_singularity_9dc741",
+      "song_title": "Singularity",
+      "genre": "dnb",
+      "style_id": "brutalist_raymarch_arch",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "GLSL compile error: GLSL Compiler failed\n\nfragment_shader\n===============\n0(283) : error C1102: incompatible type for parameter #1 (\"p.62\")\n\n",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "idm_ear014_fe1ca1__brutalist_raymarch_arch",
+      "song_id": "idm_ear014_fe1ca1",
+      "song_title": "Automatic Landing Zone",
+      "genre": "idm",
+      "style_id": "brutalist_raymarch_arch",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "GLSL compile error: GLSL Compiler failed\n\nfragment_shader\n===============\n0(284) : error C1067: too little data in type constructor\n0(284) : error C7011: implicit cast from \"vec3\" to \"vec2\"\n0(284) : error C1060: incompatible types in initialization\n0(284) : error C1056: invalid initialization\n\n",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "jazz_headphonica_hpcd062_1556dc__brutalist_raymarch_arch",
+      "song_id": "jazz_headphonica_hpcd062_1556dc",
+      "song_title": "Greenland",
+      "genre": "jazz",
+      "style_id": "brutalist_raymarch_arch",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "GLSL compile error: GLSL Compiler failed\n\nfragment_shader\n===============\n0(283) : error C1102: incompatible type for parameter #1 (\"p.62\")\n\n",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "hiphop_brnet12_f88484__brutalist_raymarch_arch",
+      "song_id": "hiphop_brnet12_f88484",
+      "song_title": "Intro",
+      "genre": "hiphop",
+      "style_id": "brutalist_raymarch_arch",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "Visual output nearly blank/flat (spatial_var=0.00042)",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.379,
+        "v3/macro_arc": 0.6559,
+        "v3/continuity": 0.7158,
+        "v3/param_edit": 0.5,
+        "v3/buf_a_act": 0.1681,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/hiphop_brnet12_f88484__brutalist_raymarch_arch/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/hiphop_brnet12_f88484__brutalist_raymarch_arch/motion_strip.png"
+    },
+    {
+      "key": "hiphop_tou245_5ff1c2__volumetric_laser_haze",
+      "song_id": "hiphop_tou245_5ff1c2",
+      "song_title": "Polar (original mix)",
+      "genre": "hiphop",
+      "style_id": "volumetric_laser_haze",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "AST gate failed",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "techno_tek03_ab8ede__volumetric_laser_haze",
+      "song_id": "techno_tek03_ab8ede",
+      "song_title": "Isla de Muerte",
+      "genre": "techno",
+      "style_id": "volumetric_laser_haze",
+      "style_split": "seen_style",
+      "ok": true,
+      "error": null,
+      "reward": 0.3177,
+      "metrics": {
+        "v3/pass_rate": 1.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 1.0,
+        "v3/reward_raw": 0.3177,
+        "v3/visual_craft": 0.3805,
+        "v3/style_spec": 0.4352,
+        "v3/text_style": 0.5111,
+        "v3/chiaroscuro": 0.6073,
+        "v3/palette_arc": 0.4438,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.337,
+        "v3/macro_arc": 0.7165,
+        "v3/continuity": 0.704,
+        "v3/param_edit": 0.1962,
+        "v3/buf_a_act": 0.0169,
+        "v3/sync_gate": 0.8493,
+        "v3/craft_gate": 0.9073,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.1294,
+        "v3/judge_called": 1.0
+      },
+      "craft": {
+        "mean_pos_cos": 0.5598,
+        "mean_neg_cos": 0.6951,
+        "anti_margin": -0.1353,
+        "style_margin": 0.0483,
+        "r_style_spec": 0.4352,
+        "r_text_style": 0.5111,
+        "r_chiaroscuro": 0.6073,
+        "r_palette_arc": 0.4438,
+        "chapter_diversity": 0.0,
+        "visual_craft_score": 0.3805
+      },
+      "judge": {
+        "win_score": 0.0,
+        "judge_score": 0.1294,
+        "ab_winner": "B",
+        "ba_winner": "A",
+        "cand_motion": 3.0,
+        "opp_motion": 9.0,
+        "cand_craft": 3.0,
+        "opp_craft": 9.0,
+        "cand_timbre": 4.0,
+        "opp_timbre": 9.0,
+        "cand_arc": 3.0,
+        "opp_arc": 9.0,
+        "cand_rubric_10": 3.2,
+        "opp_rubric_10": 9.0,
+        "reason_ab": "Program B delivers dense volumetric laser planes, clear beat-locked pulse on red kick bars, and deep chiaroscuro fog; Program A is sparse, static, and lacks atmospheric depth and kinetic response.",
+        "reason_ba": "Program A delivers sharp collimated laser planes with strong beat-locked pulse and deep chiaroscuro fog; Program B is dim, sparse, and fails to build volumetric beams or react to kicks."
+      },
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/techno_tek03_ab8ede__volumetric_laser_haze/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/techno_tek03_ab8ede__volumetric_laser_haze/motion_strip.png"
+    },
+    {
+      "key": "orchestral_reinhardt_django_1949_ne_d93d36__volumetric_laser_haze",
+      "song_id": "orchestral_reinhardt_django_1949_ne_d93d36",
+      "song_title": "Jersey Bounce",
+      "genre": "orchestral",
+      "style_id": "volumetric_laser_haze",
+      "style_split": "seen_style",
+      "ok": true,
+      "error": null,
+      "reward": 0.3281,
+      "metrics": {
+        "v3/pass_rate": 1.0,
+        "v3/t1_pass_rate": 1.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.3281,
+        "v3/visual_craft": 0.3945,
+        "v3/style_spec": 0.4437,
+        "v3/text_style": 0.5315,
+        "v3/chiaroscuro": 0.5354,
+        "v3/palette_arc": 0.9495,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.1716,
+        "v3/macro_arc": 0.6839,
+        "v3/continuity": 1.0,
+        "v3/param_edit": 0.6356,
+        "v3/buf_a_act": 0.1194,
+        "v3/sync_gate": 0.6288,
+        "v3/craft_gate": 0.926,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {
+        "mean_pos_cos": 0.5215,
+        "mean_neg_cos": 0.7552,
+        "anti_margin": -0.2337,
+        "style_margin": 0.0499,
+        "r_style_spec": 0.4437,
+        "r_text_style": 0.5315,
+        "r_chiaroscuro": 0.5354,
+        "r_palette_arc": 0.9495,
+        "chapter_diversity": 0.0,
+        "visual_craft_score": 0.3945
+      },
+      "judge": null,
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/orchestral_reinhardt_django_1949_ne_d93d36__volumetric_laser_haze/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/orchestral_reinhardt_django_1949_ne_d93d36__volumetric_laser_haze/motion_strip.png"
+    },
+    {
+      "key": "jazz_noisesurfer_anewworldsam_95f8f4__volumetric_laser_haze",
+      "song_id": "jazz_noisesurfer_anewworldsam_95f8f4",
+      "song_title": "A New World Sampled 1",
+      "genre": "jazz",
+      "style_id": "volumetric_laser_haze",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "Visual output nearly blank/flat (spatial_var=0.00031)",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.053,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.7115,
+        "v3/param_edit": 0.9563,
+        "v3/buf_a_act": 0.1882,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/jazz_noisesurfer_anewworldsam_95f8f4__volumetric_laser_haze/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/jazz_noisesurfer_anewworldsam_95f8f4__volumetric_laser_haze/motion_strip.png"
+    },
+    {
+      "key": "ambient_generative_i_07ec57__volumetric_laser_haze",
+      "song_id": "ambient_generative_i_07ec57",
+      "song_title": "Rabbits (Methuselah)",
+      "genre": "ambient",
+      "style_id": "volumetric_laser_haze",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "AST gate failed",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 1.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "idm_ear014_fe1ca1__volumetric_laser_haze",
+      "song_id": "idm_ear014_fe1ca1",
+      "song_title": "Automatic Landing Zone",
+      "genre": "idm",
+      "style_id": "volumetric_laser_haze",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "AST gate failed",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "dnb_gt439fantast_singularity_9dc741__reaction_diffusion_bio",
+      "song_id": "dnb_gt439fantast_singularity_9dc741",
+      "song_title": "Singularity",
+      "genre": "dnb",
+      "style_id": "reaction_diffusion_bio",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "GLSL compile error: GLSL Compiler failed\n\nfragment_shader\n===============\n0(285) : error C7011: implicit cast from \"vec4\" to \"vec2\"\n\n",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "hiphop_tou269_913c6a__reaction_diffusion_bio",
+      "song_id": "hiphop_tou269_913c6a",
+      "song_title": "Big Fat Star (original mix)",
+      "genre": "hiphop",
+      "style_id": "reaction_diffusion_bio",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "Visual output nearly blank/flat (spatial_var=0.00044)",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.5723,
+        "v3/macro_arc": 0.8221,
+        "v3/continuity": 0.7166,
+        "v3/param_edit": 0.25,
+        "v3/buf_a_act": 0.0019,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/hiphop_tou269_913c6a__reaction_diffusion_bio/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/hiphop_tou269_913c6a__reaction_diffusion_bio/motion_strip.png"
+    },
+    {
+      "key": "jazz_usr_020_4bc41f__reaction_diffusion_bio",
+      "song_id": "jazz_usr_020_4bc41f",
+      "song_title": "life in a small space",
+      "genre": "jazz",
+      "style_id": "reaction_diffusion_bio",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "GLSL compile error: GLSL Compiler failed\n\nfragment_shader\n===============\n0(285) : error C7011: implicit cast from \"vec4\" to \"vec2\"\n\n",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "techno_gt422naugolnik_exoticpas_90fa34__reaction_diffusion_bio",
+      "song_id": "techno_gt422naugolnik_exoticpas_90fa34",
+      "song_title": "\u0420\u0430\u0437\u0433\u043e\u0432\u043e\u0440 \u0432\u0435\u0442\u0440\u0430",
+      "genre": "techno",
+      "style_id": "reaction_diffusion_bio",
+      "style_split": "seen_style",
+      "ok": true,
+      "error": null,
+      "reward": 0.1741,
+      "metrics": {
+        "v3/pass_rate": 1.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 1.0,
+        "v3/reward_raw": 0.1741,
+        "v3/visual_craft": 0.0758,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.2348,
+        "v3/palette_arc": 0.5361,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.1373,
+        "v3/macro_arc": 0.6153,
+        "v3/continuity": 0.5745,
+        "v3/param_edit": 0.6631,
+        "v3/buf_a_act": 0.1636,
+        "v3/sync_gate": 0.5831,
+        "v3/craft_gate": 0.5011,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {
+        "mean_pos_cos": 0.3329,
+        "mean_neg_cos": 0.9578,
+        "anti_margin": -0.6249,
+        "style_margin": -0.0852,
+        "r_style_spec": 0.0,
+        "r_text_style": 0.0,
+        "r_chiaroscuro": 0.2348,
+        "r_palette_arc": 0.5361,
+        "chapter_diversity": 0.0,
+        "visual_craft_score": 0.0758
+      },
+      "judge": null,
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/techno_gt422naugolnik_exoticpas_90fa34__reaction_diffusion_bio/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/techno_gt422naugolnik_exoticpas_90fa34__reaction_diffusion_bio/motion_strip.png"
+    },
+    {
+      "key": "orchestral_thecolumbianscollection1_f3470c__reaction_diffusion_bio",
+      "song_id": "orchestral_thecolumbianscollection1_f3470c",
+      "song_title": "The Columbians Collection 1924-1929 (Directed by Ben Selvin)",
+      "genre": "orchestral",
+      "style_id": "reaction_diffusion_bio",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "Visual output nearly blank/flat (spatial_var=0.00037)",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.5582,
+        "v3/macro_arc": 0.2966,
+        "v3/continuity": 0.4853,
+        "v3/param_edit": 0.7906,
+        "v3/buf_a_act": 0.2274,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/orchestral_thecolumbianscollection1_f3470c__reaction_diffusion_bio/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/orchestral_thecolumbianscollection1_f3470c__reaction_diffusion_bio/motion_strip.png"
+    },
+    {
+      "key": "ambient_tam033_ronan_dec_5ed5bc__reaction_diffusion_bio",
+      "song_id": "ambient_tam033_ronan_dec_5ed5bc",
+      "song_title": "TAM033-Ronan_Dec-1-Supernova",
+      "genre": "ambient",
+      "style_id": "reaction_diffusion_bio",
+      "style_split": "seen_style",
+      "ok": false,
+      "error": "GLSL compile error: GLSL Compiler failed\n\nfragment_shader\n===============\n0(283) : error C7011: implicit cast from \"vec4\" to \"vec2\"\n\n",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "idm_lav83_c0c045__lidar_topography_grid",
+      "song_id": "idm_lav83_c0c045",
+      "song_title": "The sky above \"Prato della Valle\"",
+      "genre": "idm",
+      "style_id": "lidar_topography_grid",
+      "style_split": "holdout_zero_shot",
+      "ok": true,
+      "error": null,
+      "reward": 0.2022,
+      "metrics": {
+        "v3/pass_rate": 1.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 1.0,
+        "v3/reward_raw": 0.2022,
+        "v3/visual_craft": 0.069,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.1713,
+        "v3/palette_arc": 0.2298,
+        "v3/chapter_div": 0.2022,
+        "v3/micro_sync": 0.0441,
+        "v3/macro_arc": 0.8697,
+        "v3/continuity": 0.7679,
+        "v3/param_edit": 0.4081,
+        "v3/buf_a_act": 0.8084,
+        "v3/sync_gate": 0.4588,
+        "v3/craft_gate": 0.492,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {
+        "mean_pos_cos": 0.3988,
+        "mean_neg_cos": 0.7869,
+        "anti_margin": -0.3881,
+        "style_margin": -0.0793,
+        "r_style_spec": 0.0,
+        "r_text_style": 0.0,
+        "r_chiaroscuro": 0.1713,
+        "r_palette_arc": 0.2298,
+        "chapter_diversity": 0.2022,
+        "visual_craft_score": 0.069
+      },
+      "judge": null,
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/idm_lav83_c0c045__lidar_topography_grid/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/idm_lav83_c0c045__lidar_topography_grid/motion_strip.png"
+    },
+    {
+      "key": "ambient_uncertainty3_8eb536__lidar_topography_grid",
+      "song_id": "ambient_uncertainty3_8eb536",
+      "song_title": "Old Hat",
+      "genre": "ambient",
+      "style_id": "lidar_topography_grid",
+      "style_split": "holdout_zero_shot",
+      "ok": true,
+      "error": null,
+      "reward": 0.2951,
+      "metrics": {
+        "v3/pass_rate": 1.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 1.0,
+        "v3/reward_raw": 0.2951,
+        "v3/visual_craft": 0.1395,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.2577,
+        "v3/palette_arc": 0.752,
+        "v3/chapter_div": 0.3279,
+        "v3/micro_sync": 0.2349,
+        "v3/macro_arc": 0.9449,
+        "v3/continuity": 1.0,
+        "v3/param_edit": 0.6425,
+        "v3/buf_a_act": 0.0467,
+        "v3/sync_gate": 0.7132,
+        "v3/craft_gate": 0.586,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0912,
+        "v3/judge_called": 1.0
+      },
+      "craft": {
+        "mean_pos_cos": 0.4106,
+        "mean_neg_cos": 0.7156,
+        "anti_margin": -0.3049,
+        "style_margin": -0.0732,
+        "r_style_spec": 0.0,
+        "r_text_style": 0.0,
+        "r_chiaroscuro": 0.2577,
+        "r_palette_arc": 0.752,
+        "chapter_diversity": 0.3279,
+        "visual_craft_score": 0.1395
+      },
+      "judge": {
+        "win_score": 0.0,
+        "judge_score": 0.0912,
+        "ab_winner": "B",
+        "ba_winner": "A",
+        "cand_motion": 2.0,
+        "opp_motion": 9.0,
+        "cand_craft": 2.5,
+        "opp_craft": 9.0,
+        "cand_timbre": 3.0,
+        "opp_timbre": 9.0,
+        "cand_arc": 3.0,
+        "opp_arc": 9.0,
+        "cand_rubric_10": 2.55,
+        "opp_rubric_10": 9.0,
+        "reason_ab": "Program B delivers crisp luminous LiDAR contour lines, point-cloud dots, and clear beat-locked terrain pulses that react to red kick spikes, while Program A is a static washed-out beige blur lacking depth, radar sweep, or kinetic response.",
+        "reason_ba": "Program A delivers crisp luminous LiDAR elevation contours, point-cloud dots, and radar sweep persistence that pulse cleanly with red kick spikes; Program B is a static, washed-out beige curve field lacking depth, chiaroscuro, or beat-locked kinetic response."
+      },
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/ambient_uncertainty3_8eb536__lidar_topography_grid/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/ambient_uncertainty3_8eb536__lidar_topography_grid/motion_strip.png"
+    },
+    {
+      "key": "hiphop_tou269_913c6a__lidar_topography_grid",
+      "song_id": "hiphop_tou269_913c6a",
+      "song_title": "Big Fat Star (original mix)",
+      "genre": "hiphop",
+      "style_id": "lidar_topography_grid",
+      "style_split": "holdout_zero_shot",
+      "ok": true,
+      "error": null,
+      "reward": 0.386,
+      "metrics": {
+        "v3/pass_rate": 1.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 1.0,
+        "v3/reward_raw": 0.386,
+        "v3/visual_craft": 0.2536,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 1.0,
+        "v3/palette_arc": 0.4011,
+        "v3/chapter_div": 0.0127,
+        "v3/micro_sync": 0.7969,
+        "v3/macro_arc": 0.5558,
+        "v3/continuity": 1.0,
+        "v3/param_edit": 1.0,
+        "v3/buf_a_act": 0.2012,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 0.7381,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.1294,
+        "v3/judge_called": 1.0
+      },
+      "craft": {
+        "mean_pos_cos": 0.5249,
+        "mean_neg_cos": 0.6657,
+        "anti_margin": -0.1408,
+        "style_margin": -0.0646,
+        "r_style_spec": 0.0,
+        "r_text_style": 0.0,
+        "r_chiaroscuro": 1.0,
+        "r_palette_arc": 0.4011,
+        "chapter_diversity": 0.0127,
+        "visual_craft_score": 0.2536
+      },
+      "judge": {
+        "win_score": 0.0,
+        "judge_score": 0.1294,
+        "ab_winner": "B",
+        "ba_winner": "A",
+        "cand_motion": 3.0,
+        "opp_motion": 9.0,
+        "cand_craft": 3.0,
+        "opp_craft": 9.5,
+        "cand_timbre": 3.5,
+        "opp_timbre": 9.0,
+        "cand_arc": 3.5,
+        "opp_arc": 9.0,
+        "cand_rubric_10": 3.2,
+        "opp_rubric_10": 9.15,
+        "reason_ab": "Program B delivers precise LiDAR contour elevation lines, point-cloud dots, and clear beat-locked kinetic pulses tied to red kick bars, while Program A is muddy, static, and lacks cartographic detail. B's full-song arc evolves with infrared depth heat and rada",
+        "reason_ba": "Program A delivers precise LiDAR contour terrain with strong beat-locked pulse on kick spikes and a dark, cinematic arc; Program B is a washed-out abstract blob with minimal kinetic response and no cartographic fidelity."
+      },
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/hiphop_tou269_913c6a__lidar_topography_grid/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/hiphop_tou269_913c6a__lidar_topography_grid/motion_strip.png"
+    },
+    {
+      "key": "orchestral_jamesmorrisonandhisorche_cd5bcf__lidar_topography_grid",
+      "song_id": "orchestral_jamesmorrisonandhisorche_cd5bcf",
+      "song_title": "Farmer's Daughter, Little Brown Jug, Girl I Left Behind",
+      "genre": "orchestral",
+      "style_id": "lidar_topography_grid",
+      "style_split": "holdout_zero_shot",
+      "ok": false,
+      "error": "GLSL compile error: GLSL Compiler failed\n\nfragment_shader\n===============\n0(286) : error C7537: OpenGL does not allow 'inout' after a type specifier\n0(286) : error C0000: syntax error, unexpected '=', expecting ';' or '(' at token \"=\"\n0(288) : error C0000: syntax error, unexpected ',', expecting \"::\" at token \",\"\n0(280) : error C1110: function \"renderBufferA\" has no return statement\n\n",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "dnb_gt439fantast_singularity_9dc741__lidar_topography_grid",
+      "song_id": "dnb_gt439fantast_singularity_9dc741",
+      "song_title": "Singularity",
+      "genre": "dnb",
+      "style_id": "lidar_topography_grid",
+      "style_split": "holdout_zero_shot",
+      "ok": false,
+      "error": "AST gate failed",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "jazz_weirdandfunny_ef28bd__lidar_topography_grid",
+      "song_id": "jazz_weirdandfunny_ef28bd",
+      "song_title": "weirdandfunny",
+      "genre": "jazz",
+      "style_id": "lidar_topography_grid",
+      "style_split": "holdout_zero_shot",
+      "ok": true,
+      "error": null,
+      "reward": 0.3664,
+      "metrics": {
+        "v3/pass_rate": 1.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 1.0,
+        "v3/reward_raw": 0.3664,
+        "v3/visual_craft": 0.2038,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.9617,
+        "v3/palette_arc": 0.6407,
+        "v3/chapter_div": 0.0101,
+        "v3/micro_sync": 0.4515,
+        "v3/macro_arc": 0.9794,
+        "v3/continuity": 1.0,
+        "v3/param_edit": 0.8744,
+        "v3/buf_a_act": 0.1022,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 0.6717,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.1,
+        "v3/judge_called": 1.0
+      },
+      "craft": {
+        "mean_pos_cos": 0.4108,
+        "mean_neg_cos": 0.7175,
+        "anti_margin": -0.3067,
+        "style_margin": -0.0935,
+        "r_style_spec": 0.0,
+        "r_text_style": 0.0,
+        "r_chiaroscuro": 0.9617,
+        "r_palette_arc": 0.6407,
+        "chapter_diversity": 0.0101,
+        "visual_craft_score": 0.2038
+      },
+      "judge": {
+        "win_score": 0.0,
+        "judge_score": 0.1,
+        "ab_winner": "B",
+        "ba_winner": "A",
+        "cand_motion": 3.0,
+        "opp_motion": 9.0,
+        "cand_craft": 2.0,
+        "opp_craft": 9.0,
+        "cand_timbre": 3.0,
+        "opp_timbre": 9.0,
+        "cand_arc": 3.0,
+        "opp_arc": 9.0,
+        "cand_rubric_10": 2.7,
+        "opp_rubric_10": 9.0,
+        "reason_ab": "Program B delivers precise LiDAR elevation contours, point-cloud dots, infrared heat bands, and beat-locked kinetic pulses that react cleanly to kick spikes, while Program A is a generic undulating wave with no cartographic detail or style fidelity.",
+        "reason_ba": "Program A delivers precise lidar contour terrain, point-cloud dots, and radar sweep persistence that pulse cleanly with kick spikes; Program B is a flat, generic wave with zero cartographic depth or beat-locked kinetic response."
+      },
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/jazz_weirdandfunny_ef28bd__lidar_topography_grid/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/jazz_weirdandfunny_ef28bd__lidar_topography_grid/motion_strip.png"
+    },
+    {
+      "key": "techno_blunderwood_geo_sync_del_58547c__analog_oscilloscope_crt",
+      "song_id": "techno_blunderwood_geo_sync_del_58547c",
+      "song_title": "Apollo",
+      "genre": "techno",
+      "style_id": "analog_oscilloscope_crt",
+      "style_split": "holdout_zero_shot",
+      "ok": false,
+      "error": "AST gate failed",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "idm_ear014_fe1ca1__analog_oscilloscope_crt",
+      "song_id": "idm_ear014_fe1ca1",
+      "song_title": "Automatic Landing Zone",
+      "genre": "idm",
+      "style_id": "analog_oscilloscope_crt",
+      "style_split": "holdout_zero_shot",
+      "ok": false,
+      "error": "AST gate failed",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "orchestral_jamesmorrisonandhisorche_cd5bcf__analog_oscilloscope_crt",
+      "song_id": "orchestral_jamesmorrisonandhisorche_cd5bcf",
+      "song_title": "Farmer's Daughter, Little Brown Jug, Girl I Left Behind",
+      "genre": "orchestral",
+      "style_id": "analog_oscilloscope_crt",
+      "style_split": "holdout_zero_shot",
+      "ok": false,
+      "error": "AST gate failed",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    },
+    {
+      "key": "dnb_smithballewvocalcollecti_1c6642__analog_oscilloscope_crt",
+      "song_id": "dnb_smithballewvocalcollecti_1c6642",
+      "song_title": "Smith Ballew Vocal Collection 1925-1935",
+      "genre": "dnb",
+      "style_id": "analog_oscilloscope_crt",
+      "style_split": "holdout_zero_shot",
+      "ok": true,
+      "error": null,
+      "reward": 0.2862,
+      "metrics": {
+        "v3/pass_rate": 1.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 1.0,
+        "v3/reward_raw": 0.2862,
+        "v3/visual_craft": 0.158,
+        "v3/style_spec": 0.1133,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.1481,
+        "v3/palette_arc": 0.819,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.6131,
+        "v3/macro_arc": 0.6625,
+        "v3/continuity": 1.0,
+        "v3/param_edit": 0.2512,
+        "v3/buf_a_act": 0.1431,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 0.6107,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0147,
+        "v3/judge_called": 1.0
+      },
+      "craft": {
+        "mean_pos_cos": 0.4724,
+        "mean_neg_cos": 0.8085,
+        "anti_margin": -0.3361,
+        "style_margin": -0.0096,
+        "r_style_spec": 0.1133,
+        "r_text_style": 0.0,
+        "r_chiaroscuro": 0.1481,
+        "r_palette_arc": 0.819,
+        "chapter_diversity": 0.0,
+        "visual_craft_score": 0.158
+      },
+      "judge": {
+        "win_score": 0.0,
+        "judge_score": 0.0147,
+        "ab_winner": "B",
+        "ba_winner": "A",
+        "cand_motion": 1.5,
+        "opp_motion": 9.0,
+        "cand_craft": 1.0,
+        "opp_craft": 9.0,
+        "cand_timbre": 1.5,
+        "opp_timbre": 9.0,
+        "cand_arc": 1.0,
+        "opp_arc": 9.0,
+        "cand_rubric_10": 1.25,
+        "opp_rubric_10": 9.0,
+        "reason_ab": "Program A is a washed-out blank green field with no oscilloscope figures, zero beat response, and no arc; Program B delivers sharp phosphor Lissajous waveforms, clear kick-locked pulse, authentic CRT phosphor colors, and a full narrative arc matching the vinta",
+        "reason_ba": "Program A delivers sharp phosphor Lissajous figures with clear beat-locked pulse and CRT persistence; Program B is a flat, muddy green wash with zero oscilloscope craft or kinetic response."
+      },
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/dnb_smithballewvocalcollecti_1c6642__analog_oscilloscope_crt/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/dnb_smithballewvocalcollecti_1c6642__analog_oscilloscope_crt/motion_strip.png"
+    },
+    {
+      "key": "hiphop_tou245_5ff1c2__analog_oscilloscope_crt",
+      "song_id": "hiphop_tou245_5ff1c2",
+      "song_title": "Polar (original mix)",
+      "genre": "hiphop",
+      "style_id": "analog_oscilloscope_crt",
+      "style_split": "holdout_zero_shot",
+      "ok": true,
+      "error": null,
+      "reward": 0.3837,
+      "metrics": {
+        "v3/pass_rate": 1.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 1.0,
+        "v3/reward_raw": 0.3837,
+        "v3/visual_craft": 0.4116,
+        "v3/style_spec": 0.3364,
+        "v3/text_style": 0.923,
+        "v3/chiaroscuro": 0.4006,
+        "v3/palette_arc": 0.6063,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.2913,
+        "v3/macro_arc": 0.8857,
+        "v3/continuity": 1.0,
+        "v3/param_edit": 1.0,
+        "v3/buf_a_act": 0.1484,
+        "v3/sync_gate": 0.7884,
+        "v3/craft_gate": 0.9488,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.1235,
+        "v3/judge_called": 1.0
+      },
+      "craft": {
+        "mean_pos_cos": 0.5578,
+        "mean_neg_cos": 0.7392,
+        "anti_margin": -0.1815,
+        "style_margin": 0.0305,
+        "r_style_spec": 0.3364,
+        "r_text_style": 0.923,
+        "r_chiaroscuro": 0.4006,
+        "r_palette_arc": 0.6063,
+        "chapter_diversity": 0.0,
+        "visual_craft_score": 0.4116
+      },
+      "judge": {
+        "win_score": 0.0,
+        "judge_score": 0.1235,
+        "ab_winner": "B",
+        "ba_winner": "A",
+        "cand_motion": 3.0,
+        "opp_motion": 9.0,
+        "cand_craft": 3.0,
+        "opp_craft": 9.0,
+        "cand_timbre": 3.5,
+        "opp_timbre": 9.0,
+        "cand_arc": 3.0,
+        "opp_arc": 9.0,
+        "cand_rubric_10": 3.1,
+        "opp_rubric_10": 9.0,
+        "reason_ab": "Program B delivers razor-sharp P31 emerald phosphor Lissajous with clear CRT curvature, deep black graticule, and strong beat-locked kinetic response to red kick bars. Program A is a washed-out static green blob lacking oscilloscope craft, persistence trails, ",
+        "reason_ba": "Program A delivers razor-sharp phosphor Lissajous with clear beat-locked kinetic response to red kick spikes, authentic CRT depth, and a full-song arc; Program B is a washed-out static green blur lacking oscilloscope craft and motion fidelity."
+      },
+      "arc_sheet_path": "reports/v3_eval/frontier_inkling_small_audio/hiphop_tou245_5ff1c2__analog_oscilloscope_crt/arc_sheet.png",
+      "motion_strip_path": "reports/v3_eval/frontier_inkling_small_audio/hiphop_tou245_5ff1c2__analog_oscilloscope_crt/motion_strip.png"
+    },
+    {
+      "key": "jazz_noisesurfer_anewworldsam_95f8f4__analog_oscilloscope_crt",
+      "song_id": "jazz_noisesurfer_anewworldsam_95f8f4",
+      "song_title": "A New World Sampled 1",
+      "genre": "jazz",
+      "style_id": "analog_oscilloscope_crt",
+      "style_split": "holdout_zero_shot",
+      "ok": false,
+      "error": "AST gate failed",
+      "reward": 0.0,
+      "metrics": {
+        "v3/pass_rate": 0.0,
+        "v3/t1_pass_rate": 0.0,
+        "v3/t2_repair": 0.0,
+        "v3/reward_raw": 0.0,
+        "v3/visual_craft": 0.0,
+        "v3/style_spec": 0.0,
+        "v3/text_style": 0.0,
+        "v3/chiaroscuro": 0.0,
+        "v3/palette_arc": 0.0,
+        "v3/chapter_div": 0.0,
+        "v3/micro_sync": 0.0,
+        "v3/macro_arc": 0.0,
+        "v3/continuity": 0.0,
+        "v3/param_edit": 0.0,
+        "v3/buf_a_act": 0.0,
+        "v3/sync_gate": 1.0,
+        "v3/craft_gate": 1.0,
+        "v3/judge_win": 0.0,
+        "v3/judge_score": 0.0,
+        "v3/judge_called": 0.0
+      },
+      "craft": {},
+      "judge": null,
+      "arc_sheet_path": null,
+      "motion_strip_path": null
+    }
+  ]
+}
