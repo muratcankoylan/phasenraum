@@ -1,5 +1,7 @@
 # Model Card: PHASENRAUM (`v3.0.0`, `v2.0.0` & `v0.1.0`)
 
+Both **PHASENRAUM v3** (unconstrained 2-pass multi-style synthesis across 6 styles and 7 genres) and **PHASENRAUM v2** (dedicated analytical macro-fluid cinematography engine) are published publicly on Tinker and packaged together in the [Hugging Face release bundle](https://huggingface.co/MuratcanKoylan/phasenraum-v3-inkling-2-mini). Moving from v2 to v3 removed v2's specialized analytical macro-fluid prelude to test multi-style and zero-shot generalization; run v2 (`scripts/serve_player.py`) when you want continuous single-domain painterly macro-fluid physics without stateful ping-pong accumulation drift, and v3 (`scripts/serve_v3_studio.py`) for multi-style 2-pass synthesis across 6 aesthetics.
+
 ## 1. Release v3.0.0 (`phasenraum-v3-universal-av-director`)
 
 `phasenraum-v3-universal-av-director` is a LoRA-adapted (`rank=32`, `train_attn=True`, `train_mlp=True`, `train_unembed=True`) two-turn multimodal RL policy trained on `thinkingmachines/Inkling-2-Mini` (`tml_v0` renderer, `effort=0.5`, `max_tokens=10240`).

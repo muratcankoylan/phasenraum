@@ -166,6 +166,26 @@
       background: var(--ink);
       color: var(--sheet);
     }
+    .topbar-select {
+      appearance: none;
+      background: var(--sheet);
+      border: 1px solid var(--rule);
+      padding: 6px 22px 6px 9px;
+      font: 500 10px/1 var(--mono);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink);
+      cursor: pointer;
+      max-width: 215px;
+      background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+      background-position: calc(100% - 11px) 50%, calc(100% - 7px) 50%;
+      background-size: 4px 4px, 4px 4px;
+      background-repeat: no-repeat;
+    }
+    .topbar-select:disabled {
+      opacity: 0.32;
+      cursor: not-allowed;
+    }
 
     /* Flat Top Navigation Strip */
     .top-bar {
@@ -1030,6 +1050,8 @@
     </div>
 
     <div class="tag-group">
+      <select id="liveStyleSelect" class="topbar-select" aria-label="Active Visual Style" disabled></select>
+      <button id="redirectStyleBtn" class="btn signal" disabled title="Re-synthesize current track in selected style (skips re-upload and re-analysis)">RE-DIRECT</button>
       <button id="standbyBtn" class="btn">NEW TRACK</button>
       <button id="traceBtn" class="btn" disabled>TRACE &amp; CODE [R]</button>
       <button id="filmBtn" class="btn solid" disabled>WATCH FILM</button>
@@ -1363,6 +1385,8 @@
       const stylePill = document.getElementById("stylePill");
       const bpmPill = document.getElementById("bpmPill");
       const syncPill = document.getElementById("syncPill");
+      const liveStyleSelect = document.getElementById("liveStyleSelect");
+      const redirectStyleBtn = document.getElementById("redirectStyleBtn");
 
       let stdlibSrc = "";
       let allDemos = [];
@@ -1516,12 +1540,15 @@ void main() {
   gl_Position = vec4(p, 0.0, 1.0);
 }`;
 
+      const SIM_FPS = 30.0;
+      const SIM_DT = 1.0 / SIM_FPS;
       let vao = null;
       let progBufA = null, progImg = null;
       let fboA = [null, null], texA = [null, null];
       let fboImg = [null, null], texImg = [null, null];
       let fbW = 0, fbH = 0, imgW = 0, imgH = 0;
-      let ping = 0, frameCount = 0;
+      let pingA = 0, pingImg = 0, frameCount = 0;
+      let simAccum = 0.0, lastSimSongTime = -1;
       let bufFormatLabel = "RGBA16F";
 
       function compileShader(type, src) {
@@ -1591,7 +1618,7 @@ void main() {
             texA[i] = res.t; fboA[i] = res.fb;
           }
           bufFormatLabel = useFloat ? "RGBA16F" : "RGBA8";
-          frameCount = 0;
+          pingA = 0; pingImg = 0; frameCount = 0; simAccum = 0.0; lastSimSongTime = -1;
         }
         if (imgW !== screenW || imgH !== screenH || !fboImg[0]) {
           imgW = screenW; imgH = screenH;
@@ -1601,6 +1628,7 @@ void main() {
             const res = makeTarget(screenW, screenH, false);
             texImg[i] = res.t; fboImg[i] = res.fb;
           }
+          pingImg = 0;
         }
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
@@ -1630,7 +1658,12 @@ void main() {
         if (progImg) gl.deleteProgram(progImg);
         progBufA = newA;
         progImg = newI;
+        pingA = 0;
+        pingImg = 0;
         frameCount = 0;
+        simAccum = 0.0;
+        lastSimSongTime = -1;
+        lastPausedRenderKey = "";
         clearFeedbackTargets();
         startRenderLoop();
       }
@@ -1834,14 +1867,14 @@ void main() {
 
       function renderFrame(now) {
         requestAnimationFrame(renderFrame);
-        const dt = Math.min(0.1, (now - lastFrameMs) / 1000);
+        const dt = Math.min(0.1, Math.max(0, (now - lastFrameMs) / 1000));
         lastFrameMs = now;
         if (!document.body.classList.contains("film-mode")) return;
         if (!audioEl.src) idlePhase += dt * 1.1;
 
         fpsFrames++;
         if (now - fpsLast > 600) {
-          syncPill.textContent = `${Math.round((fpsFrames * 1000) / (now - fpsLast))} FPS · ${bufFormatLabel}`;
+          syncPill.textContent = `${Math.round((fpsFrames * 1000) / (now - fpsLast))} FPS · 30HZ SIM · ${bufFormatLabel}`;
           fpsFrames = 0;
           fpsLast = now;
         }
@@ -1850,9 +1883,22 @@ void main() {
         const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         const w = Math.max(320, Math.floor(window.innerWidth * dpr));
         const h = Math.max(180, Math.floor(window.innerHeight * dpr));
-        const tSecPreview = getCurrentSongTime();
-        if (audioEl.src && audioEl.paused && frameCount >= 24) {
-          const pKey = `${tSecPreview.toFixed(3)}|${w}x${h}|${sliderVals.map(v => v.toFixed(3)).join(",")}`;
+        const tSong = getCurrentSongTime();
+
+        // Reset feedback targets on large timeline seeks so prior chapters never ghost across cuts
+        if (lastSimSongTime >= 0 && Math.abs(tSong - lastSimSongTime) > 1.5) {
+          clearFeedbackTargets();
+          pingA = 0;
+          pingImg = 0;
+          frameCount = 0;
+          simAccum = 0.0;
+          lastSimSongTime = -1;
+          lastPausedRenderKey = "";
+        }
+
+        const isPausedFrozen = Boolean(audioEl.src && audioEl.paused && frameCount >= 24);
+        if (isPausedFrozen) {
+          const pKey = `${tSong.toFixed(3)}|${w}x${h}|${sliderVals.map(v => v.toFixed(3)).join(",")}`;
           if (pKey === lastPausedRenderKey) return;
           lastPausedRenderKey = pKey;
         } else {
@@ -1863,7 +1909,6 @@ void main() {
         if (!vao) vao = gl.createVertexArray();
 
         const dur = (activeProfile && activeProfile.duration_sec) || activeProgram.meta.duration_sec || 180;
-        const tSong = getCurrentSongTime();
         const au = sampleProfileAt(activeProfile, tSong);
         const liveFft = readLiveFft();
         if (liveFft) {
@@ -1880,46 +1925,74 @@ void main() {
         timecodeEl.textContent = `${fmtTime(tSong)} / ${fmtTime(dur)}`;
         chapterPill.textContent = ch.label.toUpperCase();
 
-        const readIdx = ping, writeIdx = 1 - ping;
         gl.bindVertexArray(vao);
 
-        // Pass 1: Buffer A -> RGBA16F ping-pong FBO
-        gl.bindFramebuffer(gl.FRAMEBUFFER, fboA[writeIdx]);
-        gl.viewport(0, 0, fbW, fbH);
-        gl.useProgram(progBufA);
-        setUniforms(progBufA, fbW, fbH, tSong, dur, au, ch);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, texA[readIdx]);
-        const locA0 = gl.getUniformLocation(progBufA, "uBufferA");
-        if (locA0) gl.uniform1i(locA0, 0);
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, texImg[readIdx]);
-        const locA1 = gl.getUniformLocation(progBufA, "uPrevImage");
-        if (locA1) gl.uniform1i(locA1, 1);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        const drawImagePass = (targetFbo, bufTex, prevTex) => {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo);
+          gl.viewport(0, 0, w, h);
+          gl.useProgram(progImg);
+          setUniforms(progImg, w, h, tSong, dur, au, ch);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, bufTex);
+          const locI0 = gl.getUniformLocation(progImg, "uBufferA");
+          if (locI0) gl.uniform1i(locI0, 0);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, prevTex);
+          const locI1 = gl.getUniformLocation(progImg, "uPrevImage");
+          if (locI1) gl.uniform1i(locI1, 1);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        };
 
-        // Pass 2: Image -> Ping-Pong FBO (for uPrevImage) then blit to screen
-        gl.bindFramebuffer(gl.FRAMEBUFFER, fboImg[writeIdx]);
-        gl.viewport(0, 0, w, h);
-        gl.useProgram(progImg);
-        setUniforms(progImg, w, h, tSong, dur, au, ch);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, texA[writeIdx]);
-        const locI0 = gl.getUniformLocation(progImg, "uBufferA");
-        if (locI0) gl.uniform1i(locI0, 0);
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, texImg[readIdx]);
-        const locI1 = gl.getUniformLocation(progImg, "uPrevImage");
-        if (locI1) gl.uniform1i(locI1, 1);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        // Step stateful Buffer A + uPrevImage feedback at fixed 30 Hz (matching ModernGL RL training/MP4 export)
+        const pausedAfterFbo = Boolean(audioEl.src && audioEl.paused && frameCount >= 24);
+        let simSteps = 0;
+        if (frameCount === 0) {
+          simSteps = 1;
+          simAccum = 0.0;
+        } else if (!pausedAfterFbo) {
+          simAccum += dt;
+          simSteps = Math.min(2, Math.floor(simAccum / SIM_DT));
+          if (simSteps > 0) simAccum = Math.min(SIM_DT, simAccum - simSteps * SIM_DT);
+        }
 
-        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fboImg[writeIdx]);
-        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        if (simSteps > 0) {
+          for (let s = 0; s < simSteps; s++) {
+            const nextA = 1 - pingA;
+            const nextImg = 1 - pingImg;
 
-        ping = writeIdx;
-        frameCount++;
+            // Pass 1: Buffer A -> RGBA16F ping-pong FBO (30 Hz fixed step)
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fboA[nextA]);
+            gl.viewport(0, 0, fbW, fbH);
+            gl.useProgram(progBufA);
+            setUniforms(progBufA, fbW, fbH, tSong, dur, au, ch);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, texA[pingA]);
+            const locA0 = gl.getUniformLocation(progBufA, "uBufferA");
+            if (locA0) gl.uniform1i(locA0, 0);
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, texImg[pingImg]);
+            const locA1 = gl.getUniformLocation(progBufA, "uPrevImage");
+            if (locA1) gl.uniform1i(locA1, 1);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+            pingA = nextA;
+            frameCount++;
+
+            // Pass 2: Image -> Ping-Pong FBO (updates uPrevImage at 30 Hz parity)
+            drawImagePass(fboImg[nextImg], texA[pingA], texImg[pingImg]);
+            pingImg = nextImg;
+          }
+
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fboImg[pingImg]);
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+          gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          lastSimSongTime = tSong;
+        } else {
+          // Intermediate 60/120 Hz display frame (or paused slider drag): composite Image directly without advancing feedback
+          drawImagePass(null, texA[pingA], texImg[pingImg]);
+        }
+
         drawTimeline();
       }
 
@@ -2350,13 +2423,14 @@ void main() {
       let activeDirectController = null;
       let activeDirectSeq = 0;
 
-      async function runLiveDirectStream(fetchOpts, label) {
+      async function runLiveDirectStream(fetchOpts, label, endpoint = "/api/v3/upload-and-direct") {
         if (activeDirectController) {
           try { activeDirectController.abort(); } catch {}
         }
         const controller = new AbortController();
         activeDirectController = controller;
         const mySeq = ++activeDirectSeq;
+        const prevJobId = activeJobId;
 
         audioEl.pause();
         playBtn.textContent = "PLAY";
@@ -2376,6 +2450,8 @@ void main() {
         paramsBtn.disabled = true;
         exportMp4Btn.disabled = true;
         standbyBtn.disabled = true;
+        liveStyleSelect.disabled = true;
+        redirectStyleBtn.disabled = true;
         activeJobId = null;
 
         setFlaps(flapTurn, "01", true);
@@ -2386,11 +2462,13 @@ void main() {
         scoreCard.style.display = "none";
         visionCard.style.display = "none";
         sandboxCard.style.display = "none";
-        thoughtMeta.textContent = "ANALYZING AUDIO";
+        thoughtMeta.textContent = endpoint.endsWith("/redirect") ? "LOADING CACHED PROFILE" : "ANALYZING AUDIO";
         thoughtText.textContent = "";
         const waitEl = document.createElement("span");
         waitEl.className = "trace-placeholder";
-        waitEl.textContent = "Decoding full track, computing HPSS + Log-Mel score sheet, chapter boundaries, and CLAP timbres...";
+        waitEl.textContent = endpoint.endsWith("/redirect")
+          ? "Reusing cached acoustic score sheet and jumping straight into 2-turn synthesis for the new visual style..."
+          : "Decoding full track, computing HPSS + Log-Mel score sheet, chapter boundaries, and CLAP timbres...";
         const cur = document.createElement("span");
         cur.className = "cursor-block";
         thoughtText.append(waitEl, cur);
@@ -2399,12 +2477,14 @@ void main() {
 
         statusSq.className = "status-sq busy";
         trackTag.textContent = `DIRECTING · ${label.slice(0, 30).toUpperCase()}`;
-        statusBanner.textContent = `Analyzing "${label}"...`;
+        statusBanner.textContent = endpoint.endsWith("/redirect")
+          ? `Re-directing "${label}" in new visual style...`
+          : `Analyzing "${label}"...`;
         setStepState("analyze");
         startClock();
 
         try {
-          const resp = await fetch("/api/v3/upload-and-direct", { ...fetchOpts, signal: controller.signal });
+          const resp = await fetch(endpoint, { ...fetchOpts, signal: controller.signal });
           if (mySeq !== activeDirectSeq) return;
           if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}`);
           const reader = resp.body.getReader();
@@ -2439,6 +2519,7 @@ void main() {
           }
         } catch (err) {
           if (mySeq !== activeDirectSeq || (err && err.name === "AbortError")) return;
+          if (!activeJobId && prevJobId) activeJobId = prevJobId;
           statusSq.className = "status-sq";
           statusBanner.textContent = `ERROR: ${err.message || err}`;
         } finally {
@@ -2446,6 +2527,10 @@ void main() {
             if (activeDirectController === controller) activeDirectController = null;
             stopClock();
             standbyBtn.disabled = false;
+            if (activeJobId) {
+              liveStyleSelect.disabled = false;
+              redirectStyleBtn.disabled = false;
+            }
           }
         }
       }
@@ -2458,6 +2543,9 @@ void main() {
           activeJobId = data.job_id;
           activeProfile = data.profile;
           activeStyleName = data.style_name || data.style_id || "";
+          if (data.style_id && liveStyleSelect.querySelector(`option[value="${data.style_id}"]`)) {
+            liveStyleSelect.value = data.style_id;
+          }
           const bpmStr = String(Math.round(Number(data.bpm || 124))).padStart(3, "0");
           const chStr = String((data.chapters || []).length).padStart(2, "0");
           setFlaps(flapBpm, bpmStr);
@@ -2638,6 +2726,24 @@ void main() {
         playBtn.textContent = "PLAY";
         setMode("standby");
       });
+      redirectStyleBtn.addEventListener("click", () => {
+        if (!activeJobId || !liveStyleSelect.value) return;
+        const srcJobId = activeJobId;
+        const title = (activeProfile && activeProfile.title) || "CURRENT TRACK";
+        runLiveDirectStream(
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              style_id: liveStyleSelect.value,
+              mode: modeSelect.value,
+              max_turns: 2,
+            }),
+          },
+          title,
+          `/api/v3/jobs/${srcJobId}/redirect`
+        );
+      });
       primaryUploadBtn.addEventListener("click", () => fileInput.click());
       uploadZone.addEventListener("click", () => fileInput.click());
       uploadZone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
@@ -2751,10 +2857,15 @@ void main() {
           heroStateTag.textContent = h.tinker_enabled ? "TINKER LIVE · STANDBY" : "LOCAL · STANDBY";
 
           (st.styles || []).forEach(s => {
+            const label = (s.is_zero_shot ? "[0-SHOT] " : "") + `${s.name.toUpperCase()}`;
             const o = document.createElement("option");
             o.value = s.id;
-            o.textContent = (s.is_zero_shot ? "[0-SHOT] " : "") + `${s.name.toUpperCase()}`;
+            o.textContent = label;
             styleSelect.appendChild(o);
+            const o2 = document.createElement("option");
+            o2.value = s.id;
+            o2.textContent = label;
+            liveStyleSelect.appendChild(o2);
           });
 
           allDemos = dm.demos || [];

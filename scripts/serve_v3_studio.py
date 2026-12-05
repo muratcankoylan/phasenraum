@@ -22,6 +22,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
+from datetime import datetime
 import json
 import mimetypes
 import os
@@ -86,6 +88,49 @@ V3_CHECKPOINT_CANDIDATES = (
 SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 ALLOWED_AUDIO_EXTS = {".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".webm"}
 MAX_UPLOAD_BYTES = 150 * 1024 * 1024
+MAX_JSON_BODY_BYTES = 64 * 1024
+CLAP_TIMEOUT_SEC = max(0.0, float((os.environ.get("PHASENRAUM_CLAP_TIMEOUT_SEC") or "8.0").strip() or "8.0"))
+
+
+def _log(job_id: str, msg: str) -> None:
+    ts = datetime.now().strftime("%H:%M:%S")
+    print(f"[v3 {ts}] [{job_id}] {msg}", flush=True)
+
+
+def _extract_clap_with_timeout(
+    wavs: dict[str, str],
+    prompts: list[str],
+    top_k: int,
+    timeout_sec: float,
+) -> dict[str, list[tuple[str, float]]] | None:
+    """Run Modal LAION-CLAP timbre extraction under a hard wall-clock timeout."""
+    if timeout_sec <= 0.0 or not wavs:
+        return None
+    call_ref: list[Any] = []
+
+    def _run() -> dict[str, list[tuple[str, float]]]:
+        import modal
+
+        scorer = modal.Cls.from_name("phasenraum-scorer", "NeuralScorer")()
+        call = scorer.extract_clap_timbres.spawn(wavs, prompts, top_k)
+        call_ref.append(call)
+        return call.get(timeout=timeout_sec)
+
+    pool = ThreadPoolExecutor(max_workers=1)
+    fut = pool.submit(_run)
+    try:
+        return fut.result(timeout=timeout_sec)
+    except FutureTimeoutError:
+        if call_ref:
+            try:
+                call_ref[0].cancel()
+            except Exception:
+                pass
+        return None
+    except Exception:
+        return None
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
 
 
 def _discover_latest_v3_sampler_uri() -> str | None:
@@ -314,6 +359,7 @@ class V3StudioEngine:
         emit: Any,
     ) -> None:
         t0 = time.perf_counter()
+        _log(job_id, f"start title={song_title!r} style={style_id} mode={mode} cached={bool(cached_profile_path)}")
         emit("stage", {"key": "analyze", "stage": "analyzing", "message": f"Analyzing audio & 3-panel score sheet for '{song_title}'..."})
 
         t_an0 = time.perf_counter()
@@ -328,36 +374,57 @@ class V3StudioEngine:
                 genre=genre or "electronic",
                 fps=10.0,
             )
-            # Best-effort Modal LAION-CLAP timbre extraction for uploaded user MP3s
-            if os.environ.get("MODAL_TOKEN_ID") and profile.representative_clips:
-                try:
-                    import modal
-
-                    emit("stage", {"key": "analyze", "stage": "clap", "message": "Extracting LAION-CLAP musical timbres (Modal GPU)..."})
-                    scorer = modal.Cls.from_name("phasenraum-scorer", "NeuralScorer")()
-                    wavs = {
-                        k: base64.b64encode(Path(v).read_bytes()).decode("ascii")
-                        for k, v in profile.representative_clips.items()
-                        if Path(v).exists()
-                    }
-                    if wavs:
-                        profile.timbre_tags = scorer.extract_clap_timbres.remote(wavs, V3_CLAP_TIMBRE_PROMPTS, 6)
-                except Exception:
-                    pass
+            # Best-effort Modal LAION-CLAP timbre extraction with strict wall-clock cap
+            if CLAP_TIMEOUT_SEC > 0.0 and os.environ.get("MODAL_TOKEN_ID") and profile.representative_clips:
+                emit(
+                    "stage",
+                    {
+                        "key": "analyze",
+                        "stage": "clap",
+                        "message": f"Extracting LAION-CLAP timbres (Modal GPU, {CLAP_TIMEOUT_SEC:.0f}s cap)...",
+                    },
+                )
+                wavs = {
+                    k: base64.b64encode(Path(v).read_bytes()).decode("ascii")
+                    for k, v in profile.representative_clips.items()
+                    if Path(v).exists()
+                }
+                t_cl0 = time.perf_counter()
+                tags = _extract_clap_with_timeout(wavs, V3_CLAP_TIMBRE_PROMPTS, 6, CLAP_TIMEOUT_SEC)
+                if tags:
+                    profile.timbre_tags = tags
+                    _log(job_id, f"clap ok in {time.perf_counter() - t_cl0:.1f}s")
+                else:
+                    _log(job_id, f"clap skipped after {time.perf_counter() - t_cl0:.1f}s (cold/unavailable); using local acoustic profile")
+                    emit(
+                        "stage",
+                        {
+                            "key": "analyze",
+                            "stage": "clap_fallback",
+                            "message": "Modal GPU cold; continuing with local HPSS + Log-Mel acoustic profile...",
+                        },
+                    )
+        # Persist profile.json inside job_dir so in-place style re-direct skips all re-analysis
+        analysis_dir = job_dir / "analysis"
+        analysis_dir.mkdir(parents=True, exist_ok=True)
+        (analysis_dir / "profile.json").write_text(profile.model_dump_json(), encoding="utf-8")
         analyze_ms = int((time.perf_counter() - t_an0) * 1000)
 
         resolved_style = _auto_select_style(profile) if style_id == "auto" else style_id
         if resolved_style not in V3_STYLES:
             resolved_style = "macro_fluid_mineral"
         spec = V3_STYLES[resolved_style]
+        _log(job_id, f"analyzed in {analyze_ms}ms -> style={resolved_style} bpm={profile.bpm:.1f} ch={len(profile.chapters)}")
 
-        # Pre-register audio path so player can bind audio immediately on Turn 1
+        # Pre-register audio + profile so player can bind audio and support instant style re-direct
         self.register_job(
             job_id,
             {
                 "job_id": job_id,
                 "job_dir": str(job_dir),
                 "audio_path": str(audio_path),
+                "title": profile.title,
+                "genre": profile.genre,
                 "style_id": resolved_style,
                 "profile": profile.model_dump(),
                 "program": None,
@@ -474,8 +541,10 @@ class V3StudioEngine:
                     },
                 )
                 t_samp0 = time.perf_counter()
+                _log(job_id, f"turn {turn}: sampling on Tinker ({resolved_style})")
                 msg, term, n_toks = self._sample_sync(messages)
                 sample_ms = int((time.perf_counter() - t_samp0) * 1000)
+                _log(job_id, f"turn {turn}: sampled {n_toks} tok in {sample_ms}ms")
                 thinking = _extract_thinking(msg)
                 raw_text = extract_assistant_text(msg)
                 emit(
@@ -510,6 +579,7 @@ class V3StudioEngine:
                         if s_res.ast_gate is None:
                             s_res.ast_gate = ast_g
                 sb_ms = int((time.perf_counter() - t_sb0) * 1000)
+                _log(job_id, f"turn {turn}: sandbox ok={s_res.ok} in {sb_ms}ms err={s_res.error or 'none'}")
 
                 if s_res.ok and prog is not None:
                     best_prog = prog
@@ -576,11 +646,14 @@ class V3StudioEngine:
                 "job_id": job_id,
                 "job_dir": str(job_dir),
                 "audio_path": str(audio_path),
+                "title": profile.title,
+                "genre": profile.genre,
                 "style_id": resolved_style,
                 "profile": profile.model_dump(),
                 "program": best_prog.model_dump(),
             },
         )
+        _log(job_id, f"done in {time.perf_counter() - t0:.2f}s style={resolved_style}")
         emit(
             "done",
             {
@@ -741,6 +814,51 @@ def make_v3_handler(engine: V3StudioEngine) -> type[BaseHTTPRequestHandler]:
                 return
             self.send_error(404)
 
+        def _stream_direct_sse(
+            self,
+            *,
+            job_id: str,
+            job_dir: Path,
+            audio_path: Path,
+            song_title: str,
+            style_id: str,
+            genre: str,
+            mode: str,
+            max_turns: int,
+            cached_profile: Path | None,
+        ) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+
+            def emit(event: str, data: dict[str, Any]) -> None:
+                chunk = f"event: {event}\ndata: {json.dumps(data)}\n\n".encode("utf-8")
+                self.wfile.write(chunk)
+                self.wfile.flush()
+
+            try:
+                engine.direct_song_stream(
+                    job_id=job_id,
+                    job_dir=job_dir,
+                    audio_path=audio_path,
+                    song_title=song_title,
+                    style_id=style_id,
+                    genre=genre,
+                    mode=mode,
+                    max_turns=max_turns,
+                    cached_profile_path=cached_profile,
+                    emit=emit,
+                )
+            except BrokenPipeError:
+                pass
+            except Exception as exc:
+                try:
+                    emit("error", {"message": str(exc)})
+                except Exception:
+                    pass
+
         def do_POST(self) -> None:
             path = urlparse(self.path).path
             if path.startswith("/api/v3/jobs/") and path.endswith("/export-mp4"):
@@ -754,6 +872,74 @@ def make_v3_handler(engine: V3StudioEngine) -> type[BaseHTTPRequestHandler]:
                     self._send_json({"ok": True, "video_url": f"/api/v3/jobs/{jid}/video.mp4", "bytes": mp4.stat().st_size})
                 except Exception as exc:
                     self._send_json({"error": str(exc)}, status=500)
+                return
+
+            if path.startswith("/api/v3/jobs/") and path.endswith("/redirect"):
+                parts = path.split("/")
+                src_jid = parts[4] if len(parts) >= 6 else ""
+                src_job = engine.get_job(src_jid) if SAFE_ID_RE.fullmatch(src_jid) else None
+                if not src_job or not src_job.get("profile"):
+                    self._send_json({"error": "Unknown or unanalyzed job_id"}, status=404)
+                    return
+                src_audio = Path(src_job["audio_path"])
+                if not src_audio.exists():
+                    self._send_json({"error": "Source audio no longer exists"}, status=404)
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length") or "0")
+                except ValueError:
+                    self._send_json({"error": "Invalid Content-Length"}, status=400)
+                    return
+                if length <= 0 or length > MAX_JSON_BODY_BYTES:
+                    self._send_json({"error": "Invalid Content-Length"}, status=400)
+                    return
+                try:
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                except Exception:
+                    self._send_json({"error": "Malformed JSON body"}, status=400)
+                    return
+                style_id = str(body.get("style_id", "auto")).strip()
+                if style_id != "auto" and style_id not in V3_STYLES:
+                    self._send_json({"error": f"Unknown style_id: {style_id}"}, status=400)
+                    return
+                mode = str(body.get("mode", "model")).strip()[:16] or "model"
+                try:
+                    max_turns = max(1, min(2, int(body.get("max_turns", 2))))
+                except (TypeError, ValueError):
+                    max_turns = 2
+
+                new_job_id = f"v3_{uuid.uuid4().hex[:12]}"
+                new_job_dir = STUDIO_JOBS_ROOT / new_job_id
+                new_analysis_dir = new_job_dir / "analysis"
+                new_analysis_dir.mkdir(parents=True, exist_ok=True)
+                try:
+                    new_audio = new_job_dir / src_audio.name
+                    shutil.copy2(src_audio, new_audio)
+                    prof = V3SongProfile.model_validate(src_job["profile"])
+                    prof.song_id = new_job_id
+                    prof.audio_path = str(new_audio)
+                    if prof.score_sheet_png_path and Path(prof.score_sheet_png_path).exists():
+                        dst_sheet = new_analysis_dir / Path(prof.score_sheet_png_path).name
+                        shutil.copy2(Path(prof.score_sheet_png_path), dst_sheet)
+                        prof.score_sheet_png_path = str(dst_sheet)
+                    cached_profile = new_analysis_dir / "profile.json"
+                    cached_profile.write_text(prof.model_dump_json(), encoding="utf-8")
+                except Exception as exc:
+                    shutil.rmtree(new_job_dir, ignore_errors=True)
+                    self._send_json({"error": f"Failed to clone job for style redirect: {exc}"}, status=500)
+                    return
+
+                self._stream_direct_sse(
+                    job_id=new_job_id,
+                    job_dir=new_job_dir,
+                    audio_path=new_audio,
+                    song_title=prof.title,
+                    style_id=style_id,
+                    genre=prof.genre,
+                    mode=mode,
+                    max_turns=max_turns,
+                    cached_profile=cached_profile,
+                )
                 return
 
             if path != "/api/v3/upload-and-direct":
@@ -817,37 +1003,17 @@ def make_v3_handler(engine: V3StudioEngine) -> type[BaseHTTPRequestHandler]:
                 except ValueError:
                     max_turns = 2
 
-            self.send_response(200)
-            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Accel-Buffering", "no")
-            self.end_headers()
-
-            def emit(event: str, data: dict[str, Any]) -> None:
-                chunk = f"event: {event}\ndata: {json.dumps(data)}\n\n".encode("utf-8")
-                self.wfile.write(chunk)
-                self.wfile.flush()
-
-            try:
-                engine.direct_song_stream(
-                    job_id=job_id,
-                    job_dir=job_dir,
-                    audio_path=audio_path,
-                    song_title=song_title,
-                    style_id=style_id,
-                    genre=genre,
-                    mode=mode,
-                    max_turns=max_turns,
-                    cached_profile_path=cached_profile,
-                    emit=emit,
-                )
-            except BrokenPipeError:
-                pass
-            except Exception as exc:
-                try:
-                    emit("error", {"message": str(exc)})
-                except Exception:
-                    pass
+            self._stream_direct_sse(
+                job_id=job_id,
+                job_dir=job_dir,
+                audio_path=audio_path,
+                song_title=song_title,
+                style_id=style_id,
+                genre=genre,
+                mode=mode,
+                max_turns=max_turns,
+                cached_profile=cached_profile,
+            )
 
     return V3Handler
 
