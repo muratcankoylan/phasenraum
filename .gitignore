@@ -20,6 +20,7 @@ node_modules/
 reports/v2_eval_*/*/
 reports/v3_eval/*/*/
 reports/v3_showcase/*.mp4
+reports/launch/
 *.mp4
 release_bundle/
 dist/

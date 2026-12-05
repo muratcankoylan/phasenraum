@@ -83,9 +83,9 @@ Full v3 research analysis, ablations, and plots are in [reports/v3_research_arti
 
 | Artifact | Tinker URI | Recommended Use |
 |---|---|---|
-| **Primary Production Sampler (`rl_r1_s20`)** | `tinker://520c15b9-4295-594d-a4ea-34fcc4f2e328:train:0/sampler_weights/000020` | Best v2 balance (`total=0.5801`, `micro_sync=0.5075`, `macro_arc=0.8525`, `gate=1.00`, `18.8%` vs gold). Pinned in `scripts/serve_player.py`. |
-| **Peak Aesthetic Sampler (`rl_r2_s10`)** | `tinker://d394c45e-7889-5613-a047-f76ea8323611:train:0/sampler_weights/000010` | Peak v2 DINOv3+SigLIP2 aesthetic (`0.6831`) and palette diversity (`0.6312`), lower sync (`0.3822`). |
-| **Peak Judge Win-Rate Sampler (`rl_r2_final`)** | `tinker://d394c45e-7889-5613-a047-f76ea8323611:train:0/sampler_weights/final` | Peak v2 `Inkling-Small` story win rate (`25.0%`), lower sync (`0.3374`). |
+| **Primary Production Sampler (`rl_r1_s20`)** | `tinker://520c15b9-4295-594d-a4ea-34fcc4f2e328:train:0/sampler_weights/000020` | Best v2 balance (`total=0.5801`, `micro_sync=0.5075`, `macro_arc=0.8525`, `gate=1.00`, `18.8%` vs gold). Published publicly on Tinker and pinned in `scripts/serve_player.py`. |
+| **Peak Aesthetic Sampler (`rl_r2_s10`, archived)** | `tinker://d394c45e-7889-5613-a047-f76ea8323611:train:0/sampler_weights/000010` | Peak v2 DINOv3+SigLIP2 aesthetic (`0.6831`) and palette diversity (`0.6312`), lower sync (`0.3822`). Expired from Tinker storage; historical reference only. |
+| **Peak Judge Win-Rate Sampler (`rl_r2_final`, archived)** | `tinker://d394c45e-7889-5613-a047-f76ea8323611:train:0/sampler_weights/final` | Peak v2 `Inkling-Small` story win rate (`25.0%`), lower sync (`0.3374`). Expired from Tinker storage; historical reference only. |
 
 Full v2 benchmark numbers and visuals are in [reports/v2_benchmark_results.md](v2_benchmark_results.md).
 
@@ -95,6 +95,6 @@ Full v2 benchmark numbers and visuals are in [reports/v2_benchmark_results.md](v
 
 Single-clip (`6s`) dark underground techno synaesthesia (`visual_shader` GLSL ES 3.00 + sandboxed JS `audio_dsp`) trained on 8 dark techno visual styles and evaluated on 2 strict zero-shot holdout styles (`ferrofluid_obsidian_spikes`, `infrared_bunker_lidar`).
 
-- **Primary Sampler (`rl_final`, step 24)**: `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/final`
+- **Primary Sampler (`rl_final`, step 24, archived)**: `tinker://79fe01c5-cc6d-5b69-ba47-3fbfdb37fa60:train:0/sampler_weights/final` (expired from Tinker storage; historical reference only).
 - **SFT Ablation (Negative Result, Do Not Deploy)**: `tinker://b2f24ce0-f61c-5c39-8216-8629464b80b9:train:0/sampler_weights/phasenraum-mini-sft-v1`
-- **Full Benchmark**: [reports/benchmark_results.md](reports/benchmark_results.md).
+- **Full Benchmark**: [reports/benchmark_results.md](benchmark_results.md).

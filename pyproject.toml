@@ -6,6 +6,9 @@ build-backend = "hatchling.build"
 name = "phasenraum"
 version = "3.0.0"
 description = "PHASENRAUM v3 universal multi-style 2-pass audiovisual synthesis and multi-turn multimodal RL on Inkling-2-Mini + Inkling-Small (Tinker + Modal / Local PyTorch)"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Muratcan Koylan" }]
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26.0",
@@ -48,6 +51,12 @@ local-scorer = [
     "transformers>=4.49.0",
     "huggingface-hub>=0.28.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/muratcankoylan/phasenraum"
+Repository = "https://github.com/muratcankoylan/phasenraum"
+"Model & Dataset Bundle" = "https://huggingface.co/MuratcanKoylan/phasenraum-v3-inkling-2-mini"
+"Showcase Releases" = "https://github.com/muratcankoylan/phasenraum/releases/tag/v3.0.0"
 
 [tool.hatch.build.targets.wheel]
 packages = ["phasenraum"]
